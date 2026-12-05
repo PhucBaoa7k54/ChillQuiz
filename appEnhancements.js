@@ -545,8 +545,16 @@
 
   window.library = function () {
     let markup = original.library()
-      .replace('<option value="alpha">Tên A–Z</option>', '<option value="alpha">Tên A–Z</option><option value="alpha-desc">Tên Z–A</option>')
-      .replace(/<select id="folderFilter"[\\s\\S]*?<\\/select>/, '<select id="folderFilter" hidden aria-hidden="true" tabindex="-1" style="display:none"><option value=""></option></select>');
+      .replace('<option value="alpha">Tên A–Z</option>', '<option value="alpha">Tên A–Z</option><option value="alpha-desc">Tên Z–A</option>');
+    const folderStart = markup.indexOf('<select id="folderFilter"');
+    const closingTag = '</select>';
+    if (folderStart >= 0) {
+      const folderEnd = markup.indexOf(closingTag, folderStart);
+      if (folderEnd >= 0) {
+        const hiddenSelect = '<select id="folderFilter" hidden aria-hidden="true" tabindex="-1" style="display:none"><option value=""></option></select>';
+        markup = markup.slice(0, folderStart) + hiddenSelect + markup.slice(folderEnd + closingTag.length);
+      }
+    }
     return markup.replace('<div id="sets" class="setgrid"></div>', libraryFolderChipMarkup() + '<div id="sets" class="setgrid"></div>');
   };
 
