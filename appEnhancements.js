@@ -44,6 +44,7 @@
   document.head.appendChild(style);
 
   let pendingBackupImport = null;
+  let selectedLibraryFolderKeys = new Set();
   let speechPlaybackToken = 0;
   let speechWatchdog = 0;
   let cachedSpeechVoices = [];
@@ -500,18 +501,63 @@
     return original.closeModal();
   };
 
+  function libraryFolderChipMarkup() {
+    const folders = Array.from(new Set(state.sets
+      .filter(set => !set._shared && String(set.folder || '').trim())
+      .map(set => String(set.folder).trim())))
+      .sort((a, b) => NAME_SORTER.compare(a, b));
+    const filters = [];
+    if (state.sets.some(set => set._shared)) filters.push({ key: 'shared', label: 'Thư viện chung' });
+    if (state.sets.some(set => !set._shared && !String(set.folder || '').trim())) filters.push({ key: 'unfiled', label: 'Chưa phân loại' });
+    folders.forEach(folder => filters.push({ key: 'folder:' + folder, label: folder }));
+    const allPressed = selectedLibraryFolderKeys.size === 0;
+    const buttons = [{ key: 'all', label: 'Tất cả' }].concat(filters).map(filter => {
+      const pressed = filter.key === 'all' ? allPressed : selectedLibraryFolderKeys.has(filter.key);
+      return '<button type="button" class="library-merge-chip' + (pressed ? ' is-selected' : '') + '" data-library-folder="' + esc(filter.key) + '" aria-pressed="' + String(pressed) + '">' + esc(filter.label) + '</button>';
+    }).join('');
+    const status = allPressed ? 'Đang hiển thị tất cả bộ thẻ' : selectedLibraryFolderKeys.size + ' nhóm đang chọn';
+    return '<section class="library-chip-filter" aria-label="Lọc thư viện theo nhóm"><div class="library-chip-heading"><strong>Nhóm bộ thẻ</strong><span id="libraryFilterStatus" class="library-filter-status" aria-live="polite">' + esc(status) + '</span></div><div class="library-merge-chips" role="group" aria-label="Chọn một hoặc nhiều nhóm">' + buttons + '</div></section>';
+  }
+
+  function libraryFolderMatches(set, key) {
+    if (key === 'shared') return !!set._shared;
+    if (key === 'unfiled') return !set._shared && !String(set.folder || '').trim();
+    if (key.indexOf('folder:') === 0) return !set._shared && String(set.folder || '').trim() === key.slice(7);
+    return false;
+  }
+
+  function updateLibraryFolderChipStates() {
+    const chips = Array.from(document.querySelectorAll('.library-merge-chip'));
+    const selected = chips.map(chip => chip.dataset.libraryFolder === 'all'
+      ? selectedLibraryFolderKeys.size === 0
+      : selectedLibraryFolderKeys.has(chip.dataset.libraryFolder));
+    chips.forEach((chip, index) => {
+      chip.classList.toggle('is-selected', selected[index]);
+      chip.classList.toggle('is-joined-left', !!selected[index] && !!selected[index - 1]);
+      chip.classList.toggle('is-joined-right', !!selected[index] && !!selected[index + 1]);
+      chip.setAttribute('aria-pressed', String(!!selected[index]));
+    });
+    const status = document.getElementById('libraryFilterStatus');
+    if (status) status.textContent = selectedLibraryFolderKeys.size
+      ? selectedLibraryFolderKeys.size + ' nhóm đang chọn'
+      : 'Đang hiển thị tất cả bộ thẻ';
+  }
+
   window.library = function () {
-    return original.library().replace('<option value="alpha">Tên A–Z</option>', '<option value="alpha">Tên A–Z</option><option value="alpha-desc">Tên Z–A</option>');
+    let markup = original.library()
+      .replace('<option value="alpha">Tên A–Z</option>', '<option value="alpha">Tên A–Z</option><option value="alpha-desc">Tên Z–A</option>')
+      .replace(/<select id="folderFilter"[\\s\\S]*?<\\/select>/, '<select id="folderFilter" hidden aria-hidden="true" tabindex="-1" style="display:none"><option value=""></option></select>');
+    return markup.replace('<div id="sets" class="setgrid"></div>', libraryFolderChipMarkup() + '<div id="sets" class="setgrid"></div>');
   };
 
   window.drawSets = function () {
     const root = document.getElementById('sets');
     if (!root) return;
     const query = normalizedSearch(document.getElementById('setSearch') && document.getElementById('setSearch').value);
-    const folder = (document.getElementById('folderFilter') && document.getElementById('folderFilter').value) || '';
+    const selectedFolders = Array.from(selectedLibraryFolderKeys);
     const sort = (document.getElementById('sortSets') && document.getElementById('sortSets').value) || 'recent';
     const sets = state.sets.filter(set => {
-      const folderMatches = folder === '__shared__' ? !!set._shared : folder ? (!set._shared && set.folder === folder) : true;
+      const folderMatches = selectedFolders.length === 0 || selectedFolders.some(key => libraryFolderMatches(set, key));
       const textMatches = !query || normalizedSearch(set.title).includes(query) || (set.cards || []).some(card => normalizedSearch(card.term).includes(query) || normalizedSearch(card.meaning).includes(query));
       return folderMatches && textMatches;
     });
@@ -526,8 +572,31 @@
       sets.sort((a, b) => String(b.lastStudied || b.created || '').localeCompare(String(a.lastStudied || a.created || '')));
     }
     root.className = document.getElementById('viewType') && document.getElementById('viewType').value === 'list' ? '' : 'setgrid';
-    root.innerHTML = sets.map(setCard).join('') || empty('Chưa có bộ thẻ', 'Bộ thẻ đã chia sẻ sẽ xuất hiện ở đây sau khi bạn đăng nhập.');
+    root.innerHTML = sets.length
+      ? sets.map(setCard).join('')
+      : query || selectedFolders.length
+        ? empty('Không có bộ thẻ phù hợp', 'Thử bỏ bớt nhóm đang chọn hoặc đổi từ khóa tìm kiếm.')
+        : empty('Chưa có bộ thẻ', 'Bộ thẻ đã chia sẻ sẽ xuất hiện ở đây sau khi bạn đăng nhập.');
+    updateLibraryFolderChipStates();
   };
+
+  document.addEventListener('click', function (event) {
+    const chip = event.target && event.target.closest && event.target.closest('.library-merge-chip');
+    if (!chip) return;
+    const key = chip.dataset.libraryFolder;
+    if (key === 'all') selectedLibraryFolderKeys.clear();
+    else if (selectedLibraryFolderKeys.has(key)) selectedLibraryFolderKeys.delete(key);
+    else selectedLibraryFolderKeys.add(key);
+
+    const joining = key === 'all' ? selectedLibraryFolderKeys.size === 0 : selectedLibraryFolderKeys.has(key);
+    chip.classList.remove('is-joining', 'is-splitting');
+    requestAnimationFrame(function () {
+      chip.classList.add(joining ? 'is-joining' : 'is-splitting');
+      setTimeout(function () { chip.classList.remove('is-joining', 'is-splitting'); }, 420);
+    });
+    updateLibraryFolderChipStates();
+    window.drawSets();
+  });
 
   window.validateSetTitleInput = function (sid) {
     const field = document.getElementById('editTitle');
