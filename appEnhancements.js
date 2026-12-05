@@ -942,7 +942,13 @@
         body: JSON.stringify({ text: word, language, speed: rate }),
         signal: controller.signal
       });
-      if (!response.ok) throw new Error('Dịch vụ phát âm chung chưa sẵn sàng.');
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null);
+        const detail = String(failure?.error || '').trim();
+        const status = Number(failure?.providerStatus);
+        const suffix = Number.isFinite(status) && status ? ' (HF HTTP ' + status + ')' : '';
+        throw new Error((detail || 'Dịch vụ phát âm chung trả lỗi HTTP ' + response.status + '.') + suffix);
+      }
       const blob = await response.blob();
       if (!blob.size || !/^audio\//i.test(blob.type || '')) throw new Error('Dữ liệu âm thanh không hợp lệ.');
       if (token !== speechPlaybackToken || controller.signal.aborted) return true;
@@ -1031,10 +1037,11 @@
         try {
           const played = await playSharedSpeech(word, language, requestedRate, token, button, resetButton);
           if (played) return;
-        } catch (_) {
+        } catch (speechError) {
           if (token !== speechPlaybackToken) return;
           resetButton();
-          toast('Không tải được giọng đọc đồng nhất. Hãy kiểm tra kết nối rồi thử lại.');
+          const detail = String(speechError && speechError.message || '').trim().slice(0, 150);
+          toast(detail ? 'Giọng đọc chung lỗi: ' + detail : 'Không tải được giọng đọc đồng nhất. Hãy kiểm tra kết nối rồi thử lại.');
           return;
         }
         if (token !== speechPlaybackToken) return;
