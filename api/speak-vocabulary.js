@@ -2,7 +2,7 @@
 const SUPABASE_URL = 'https://xnwfzpbbaburejxwszqn.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_GtSF7KWERy3oNbFYmUah7w_GL64Yxrs';
 const HF_SPEECH_URL = 'https://router.huggingface.co/v1/audio/speech';
-const TTS_MODEL = 'hexgrad/Kokoro-82M:deepinfra';
+const TTS_MODEL = 'hexgrad/Kokoro-82M';
 const MAX_TEXT_LENGTH = 180;
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
 const requestWindows = new Map();
@@ -111,10 +111,13 @@ export default async function handler(req, res) {
     const detail = await upstream.text().catch(() => '');
     try {
       const data = JSON.parse(detail);
-      const textError = typeof data.error === 'string' ? data.error : typeof data.message === 'string' ? data.message : '';
+      const candidates = [data?.error, data?.message, data?.detail];
+      const textError = candidates.find(value => typeof value === 'string')
+        || candidates.map(value => value && typeof value === 'object' ? value.message : '').find(value => typeof value === 'string');
       if (textError) message = textError.slice(0, 180);
     } catch (_) {}
-    return reply(res, 502, { error: message });
+    console.warn('[speak-vocabulary] provider rejected request', upstream.status);
+    return reply(res, 502, { error: message, providerStatus: upstream.status });
   }
 
   let audio;
