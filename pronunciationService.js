@@ -4,6 +4,7 @@
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0));
   const clean = value => String(value || '').toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const activeCaptures = new Set();
 
   function alignText(reference, spoken) {
     const a = Array.from(clean(reference));
@@ -62,18 +63,25 @@
         tick();
       }
     } catch (_) {}
-    return {
+    const capture = {
       stream,
       level: () => currentLevel,
-      stop() {
+      async stop() {
         if (stopped) return;
         stopped = true;
         root.cancelAnimationFrame(raf);
-        stream.getTracks().forEach(track => track.stop());
-        if (context) context.close().catch(() => {});
+        stream.getTracks().forEach(track => { try { track.stop(); } catch (_) {} });
+        if (context && context.state !== 'closed') await context.close().catch(() => {});
         if (onLevel) onLevel(0);
+        activeCaptures.delete(capture);
       }
     };
+    activeCaptures.add(capture);
+    return capture;
+  }
+
+  async function releaseAudioResources() {
+    await Promise.all(Array.from(activeCaptures, capture => capture.stop().catch(() => {})));
   }
 
   function recordAudio(microphone) {
@@ -216,6 +224,8 @@
     try {
       microphone = await openMicrophone(onLevel);
       const recording = await recordAudio(microphone);
+      await microphone.stop();
+      microphone = null;
       const wav = await toWav16k(recording);
       return await assessOnServer(wav, word, options);
     } catch (error) {
@@ -224,10 +234,10 @@
       }
       if (/Chưa cấp quyền micro|không tìm thấy micro/i.test(String(error?.message || ''))) throw error;
     } finally {
-      microphone?.stop();
+      if (microphone) await microphone.stop();
     }
     return browserRecognize(word, options.accent);
   }
 
-  root.ChillPronunciation = { assess, alignText };
+  root.ChillPronunciation = { assess, alignText, releaseAudioResources };
 })(window);

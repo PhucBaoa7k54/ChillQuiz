@@ -46,6 +46,9 @@
   let pendingBackupImport = null;
   let speechPlaybackToken = 0;
   let speechWatchdog = 0;
+  let cachedSpeechVoices = [];
+  let speechFallbackController = null;
+  let activeDictionaryAudio = null;
 
   function normalizedSearch(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLocaleLowerCase('vi').trim();
@@ -775,6 +778,20 @@
     clearTimeout(speechWatchdog);
     speechWatchdog = 0;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    speechFallbackController?.abort();
+    speechFallbackController = null;
+    if (activeDictionaryAudio) {
+      activeDictionaryAudio.onended = null;
+      activeDictionaryAudio.onerror = null;
+      activeDictionaryAudio.onplaying = null;
+      activeDictionaryAudio.pause();
+      activeDictionaryAudio.removeAttribute('src');
+      activeDictionaryAudio.load();
+      activeDictionaryAudio = null;
+    }
+    window.ChillPronunciation?.releaseAudioResources?.().catch(() => {});
+    window.__activeUtterance = null;
+    window.__activeAudio = null;
     document.querySelectorAll('.speech-button').forEach(button => {
       button.disabled = false;
       button.classList.remove('is-playing');
@@ -785,11 +802,109 @@
     });
   };
 
-  window.speakVocabulary = function (term, speed, button) {
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      toast('Thiết bị chưa hỗ trợ đọc mẫu.');
-      return;
+  function collectSpeechVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    cachedSpeechVoices = window.speechSynthesis.getVoices().filter(voice => voice && /^en(?:-|$)/i.test(voice.lang || ''));
+    return cachedSpeechVoices;
+  }
+  if ('speechSynthesis' in window) {
+    collectSpeechVoices();
+    if (typeof window.speechSynthesis.addEventListener === 'function') window.speechSynthesis.addEventListener('voiceschanged', collectSpeechVoices);
+    else {
+      const previousVoicesChanged = window.speechSynthesis.onvoiceschanged;
+      window.speechSynthesis.onvoiceschanged = event => {
+        collectSpeechVoices();
+        if (typeof previousVoicesChanged === 'function') previousVoicesChanged.call(window.speechSynthesis, event);
+      };
     }
+  }
+  function waitForSpeechVoices(timeout = 650) {
+    const voices = collectSpeechVoices();
+    if (voices.length || typeof window.speechSynthesis.addEventListener !== 'function') return Promise.resolve(voices);
+    return new Promise(resolve => {
+      let timer;
+      const finish = () => {
+        clearTimeout(timer);
+        window.speechSynthesis.removeEventListener?.('voiceschanged', finish);
+        resolve(collectSpeechVoices());
+      };
+      timer = setTimeout(finish, timeout);
+      window.speechSynthesis.addEventListener('voiceschanged', finish, { once: true });
+    });
+  }
+  function rankSpeechVoice(voices, language) {
+    const preferred = language.toLowerCase();
+    const quality = /natural|online|neural|google\s+(?:us|uk)\s+english|microsoft\s+(?:aria|guy|sonia)|samantha|daniel|alex|serena/i;
+    const lowQuality = /espeak|robot|novelty|compact/i;
+    return voices.filter(voice => {
+      const name = String(voice.name || '');
+      return /^en(?:-|$)/i.test(voice.lang || '') && !lowQuality.test(name) && quality.test(name);
+    }).map(voice => {
+      const lang = String(voice.lang || '').toLowerCase();
+      const name = String(voice.name || '');
+      const locale = lang === preferred ? 1000 : lang.startsWith(preferred + '-') ? 850 : 0;
+      const known = preferred === 'en-us' && /google us english|microsoft\s+(?:aria|guy)|alex|samantha/i.test(name) || preferred === 'en-gb' && /google uk english|microsoft sonia|daniel|serena/i.test(name) ? 20 : 0;
+      return { voice, score: locale + 100 + known };
+    }).sort((a, b) => b.score - a.score)[0]?.voice || null;
+  }
+
+  async function playDictionaryAudioFallback(word, language, token, button, resetButton) {
+    if (token !== speechPlaybackToken) return false;
+    speechFallbackController?.abort();
+    const controller = new AbortController();
+    speechFallbackController = controller;
+    try {
+      const endpoint = 'https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word);
+      const response = await fetch(endpoint, { signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('Dictionary audio unavailable');
+      const entries = await response.json();
+      if (token !== speechPlaybackToken) return false;
+      const clips = (Array.isArray(entries) ? entries : []).flatMap(entry => Array.isArray(entry.phonetics) ? entry.phonetics : [])
+        .map(item => String(item.audio || '').trim())
+        .filter(url => /^https:\/\//i.test(url) && /\.(?:mp3|ogg|wav)(?:\?|$)/i.test(url));
+      const localePattern = language === 'en-GB' ? /(?:^|[-_/])(?:uk|gb)(?:[-_.?/]|$)/i : /(?:^|[-_/])us(?:[-_.?/]|$)/i;
+      const audioUrl = clips.find(url => localePattern.test(new URL(url).pathname)) || clips[0];
+      if (!audioUrl) throw new Error('No pronunciation audio for this word');
+
+      const audio = new Audio(audioUrl);
+      audio.preload = 'auto';
+      audio.playsInline = true;
+      audio.volume = 1;
+      activeDictionaryAudio = audio;
+      window.__activeAudio = audio;
+      window.__activeUtterance = null;
+      let finished = false;
+      const finish = (failed = false) => {
+        if (finished || token !== speechPlaybackToken) return;
+        finished = true;
+        clearTimeout(speechWatchdog);
+        speechWatchdog = 0;
+        if (activeDictionaryAudio === audio) activeDictionaryAudio = null;
+        if (window.__activeAudio === audio) window.__activeAudio = null;
+        if (failed) audio.pause();
+        resetButton();
+        if (failed) toast('Không tải được âm thanh phát âm. Hãy thử lại khi có kết nối mạng.');
+      };
+      audio.onplaying = () => {
+        if (token !== speechPlaybackToken || !button) return;
+        button.disabled = false;
+        button.setAttribute('aria-label', 'Đang phát âm ' + word + ' · nhấn để dừng');
+        button.textContent = '⏹';
+      };
+      audio.onended = () => finish(false);
+      audio.onerror = () => finish(true);
+      speechWatchdog = setTimeout(() => finish(true), 18000);
+      await audio.play();
+      return token === speechPlaybackToken;
+    } catch (_) {
+      if (token !== speechPlaybackToken || controller.signal.aborted) return false;
+      return false;
+    } finally {
+      if (speechFallbackController === controller) speechFallbackController = null;
+    }
+  }
+
+  window.speakVocabulary = async function (term, speed, button) {
     if (button && button.getAttribute('aria-pressed') === 'true') {
       stopVocabularySpeech();
       return;
@@ -798,10 +913,8 @@
     const token = ++speechPlaybackToken;
     const word = String(term || '').trim();
     if (!word) { toast('Không có từ để phát âm.'); return; }
-    const utterance = new SpeechSynthesisUtterance(word);
-    utterance.lang = state.settings && state.settings.accent === 'British' ? 'en-GB' : 'en-US';
+    const language = state.settings && state.settings.accent === 'British' ? 'en-GB' : 'en-US';
     const requestedRate = Number(speed) || Number(state.settings && state.settings.speechRate) || 1;
-    utterance.rate = Math.max(0.5, Math.min(2, requestedRate));
     if (button) {
       button.dataset.speechWord = word;
       button.disabled = true;
@@ -810,10 +923,12 @@
       button.setAttribute('aria-label', 'Đang chuẩn bị phát âm ' + word);
       button.textContent = '…';
     }
+    let utterance = null;
     const resetButton = () => {
       if (token !== speechPlaybackToken) return;
       clearTimeout(speechWatchdog);
       speechWatchdog = 0;
+      if (window.__activeUtterance === utterance) window.__activeUtterance = null;
       if (button) {
         button.disabled = false;
         button.classList.remove('is-playing');
@@ -822,33 +937,63 @@
         button.textContent = '🔊';
       }
     };
-    utterance.onstart = () => {
-      if (token !== speechPlaybackToken) return;
-      if (button) {
-        button.disabled = false;
-        button.setAttribute('aria-label', 'Đang phát âm ' + word + ' · nhấn để dừng');
-        button.textContent = '⏹';
-      }
-    };
-    utterance.onend = resetButton;
-    utterance.onerror = event => {
-      resetButton();
-      if (token === speechPlaybackToken && event && event.error !== 'canceled' && event.error !== 'interrupted') {
-        toast('Không phát được âm thanh. Hãy kiểm tra giọng đọc và âm lượng của thiết bị.');
-      }
-    };
     try {
-      window.speechSynthesis.speak(utterance);
-      speechWatchdog = setTimeout(() => {
-        if (token !== speechPlaybackToken) return;
-        if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+      await window.ChillPronunciation?.releaseAudioResources?.();
+      if (token !== speechPlaybackToken) return;
+      const speechAvailable = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+      if (speechAvailable) {
+        window.speechSynthesis.cancel();
+        await new Promise(resolve => setTimeout(resolve, 60));
+      }
+      if (token !== speechPlaybackToken) return;
+      const voices = speechAvailable ? await waitForSpeechVoices() : [];
+      if (token !== speechPlaybackToken) return;
+      const voice = rankSpeechVoice(voices, language);
+      if (!voice) {
+        const played = await playDictionaryAudioFallback(word, language, token, button, resetButton);
+        if (!played && token === speechPlaybackToken) {
           resetButton();
-          toast('Trình duyệt chưa có giọng đọc tiếng Anh khả dụng.');
+          toast('Chưa có giọng đọc phù hợp và không tìm được âm thanh cho từ này.');
         }
-      }, 12000);
+        return;
+      }
+      utterance = new SpeechSynthesisUtterance(word);
+      utterance.lang = language;
+      utterance.voice = voice;
+      utterance.volume = 1;
+      utterance.pitch = 1.0;
+      utterance.rate = requestedRate === 1 ? 0.95 : 0.72;
+      window.__activeUtterance = utterance;
+      utterance.onstart = () => {
+        if (token !== speechPlaybackToken) return;
+        if (button) {
+          button.disabled = false;
+          button.setAttribute('aria-label', 'Đang phát âm ' + word + ' · nhấn để dừng');
+          button.textContent = '⏹';
+        }
+      };
+      utterance.onend = resetButton;
+      utterance.onerror = async event => {
+        if (token !== speechPlaybackToken) return;
+        if (event?.error === 'canceled' || event?.error === 'interrupted') { resetButton(); return; }
+        const played = await playDictionaryAudioFallback(word, language, token, button, resetButton);
+        if (!played && token === speechPlaybackToken) {
+          resetButton();
+          toast('Không phát được âm thanh từ thiết bị hoặc từ điển.');
+        }
+      };
+      speechWatchdog = setTimeout(async () => {
+        if (token !== speechPlaybackToken || window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+        const played = await playDictionaryAudioFallback(word, language, token, button, resetButton);
+        if (!played && token === speechPlaybackToken) {
+          resetButton();
+          toast('Trình duyệt chưa có giọng đọc khả dụng.');
+        }
+      }, 10000);
+      window.speechSynthesis.speak(utterance);
     } catch (_) {
       resetButton();
-      toast('Không thể phát âm trên trình duyệt này.');
+      toast('Không thể phát âm trên thiết bị này.');
     }
   };
 
@@ -952,6 +1097,26 @@
     result.level = window.streakLevelFor(result.count);
     return result;
   };
+
+  function streakWeekMarkup(celebrating) {
+    const streak = currentStreakStatus();
+    const todayKey = streak.todayKey;
+    const todayDate = localDateFromKey(todayKey);
+    const monday = shiftLocalDate(todayKey, -((todayDate.getDay() + 6) % 7));
+    const studied = new Set((state.activity || []).map(item => String(item.date || '').slice(0, 10)));
+    const labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    const keys = Array.from({ length: 7 }, (_, index) => shiftLocalDate(monday, index));
+    const days = keys.map((key, index) => {
+      const learned = studied.has(key);
+      const frozen = !learned && key <= todayKey && streak.dayStates && streak.dayStates[key] === 'frozen';
+      const isToday = key === todayKey;
+      const classes = ['streak-week-day', learned ? 'is-learned' : '', frozen ? 'is-frozen' : '', isToday ? 'is-today' : '', celebrating && isToday ? 'is-igniting' : ''].filter(Boolean).join(' ');
+      const mark = learned ? (celebrating && isToday ? '<i class="week-day-flame" aria-hidden="true">🔥</i>' : '<span aria-hidden="true">✓</span>') : frozen ? '<span aria-hidden="true">❄</span>' : isToday ? '<span class="week-day-dot" aria-hidden="true"></span>' : '';
+      return '<div class="' + classes + '" aria-label="' + labels[index] + ', ' + key + (learned ? ', đã học' : frozen ? ', đóng băng' : isToday ? ', hôm nay' : ', chưa học') + '"><span class="week-day-mark">' + mark + '</span><span class="week-day-label">' + labels[index] + '</span></div>';
+    }).join('');
+    const links = keys.slice(0, -1).map((key, index) => studied.has(key) && studied.has(keys[index + 1]) ? '<i class="is-linked" style="--link-index:' + index + '"></i>' : '<i style="--link-index:' + index + '"></i>').join('');
+    return '<div class="streak-week-strip" role="group" aria-label="Tiến độ học trong tuần"><div class="streak-week-links" aria-hidden="true">' + links + '</div>' + days + '</div>';
+  }
 
   window.streakWidget = function () {
     const streak = calculateStudyStreak();
@@ -1466,24 +1631,34 @@
     const progress = next ? 'Còn ' + Math.max(0, next.min - streak.count) + ' ngày để mở khóa ' + next.name + '.' : 'Bạn đã mở khóa cấp lửa cao nhất.';
     const badge = streak.status === 'frozen' ? 'Đóng băng · ' + streak.count + ' ngày' : streak.level === 0 ? 'Chưa thắp lửa · 0 ngày' : 'Cấp ' + streak.level + ' · ' + tier.name;
     const cardClass = streak.status === 'learned' ? 'is-lit' : 'is-' + streak.status;
-    return '<section class="streak-card ' + cardClass + '"><div class="streak-glow"></div><div class="streak-main"><button type="button" class="streak-flame-button" aria-label="Mở lịch học tập" onclick="openStreakCalendar()">' + streakFlameMarkup(streak.level, streak.status) + '</button><div class="streak-copy"><div class="streak-kicker">Chuỗi học tập</div><div class="streak-count">' + streak.count + '<span>ngày</span></div><p class="streak-message">' + esc(message) + '</p><div class="streak-next">' + esc(progress) + '</div></div></div><div class="streak-side"><span class="streak-level-badge">' + esc(badge) + '</span><button type="button" class="streak-calendar-button" onclick="openStreakCalendar()">Lịch học</button></div></section>';
+    return '<section class="streak-card ' + cardClass + '"><div class="streak-glow"></div><div class="streak-main"><button type="button" class="streak-flame-button" aria-label="Mở lịch học tập" onclick="openStreakCalendar()">' + streakFlameMarkup(streak.level, streak.status) + '</button><div class="streak-copy"><div class="streak-kicker">Chuỗi học tập</div><div class="streak-count">' + streak.count + '<span>ngày</span></div><p class="streak-message">' + esc(message) + '</p><div class="streak-next">' + esc(progress) + '</div></div></div><div class="streak-side"><span class="streak-level-badge">' + esc(badge) + '</span><button type="button" class="streak-calendar-button" onclick="openStreakCalendar()">Lịch học</button></div><div class="streak-week"><div class="streak-week-heading">Tuần này</div>' + streakWeekMarkup(false) + '</div></section>';
   };
 
   let ignitionToastTimer = 0;
-  window.launchStreakIgnition = function (days) {
-    const previous = document.getElementById('streakIgnitionToast');
-    if (previous) previous.remove();
+  window.dismissStreakCelebration = function () {
+    const overlay = document.getElementById('streakCelebrationOverlay');
+    if (!overlay) return;
+    clearTimeout(ignitionToastTimer);
+    overlay.classList.add('is-closing');
+    setTimeout(() => overlay.remove(), 260);
+  };
+  window.launchStreakIgnition = function (days, previousDays) {
+    document.getElementById('streakCelebrationOverlay')?.remove();
     const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const sparks = reduceMotion ? '' : '<i class="ignite-spark spark-one"></i><i class="ignite-spark spark-two"></i><i class="ignite-spark spark-three"></i>';
-    const toastNode = document.createElement('div');
-    toastNode.id = 'streakIgnitionToast';
-    toastNode.className = 'streak-ignition-toast' + (reduceMotion ? ' motion-reduced' : '');
-    toastNode.setAttribute('role', 'status');
-    toastNode.setAttribute('aria-live', 'polite');
-    toastNode.innerHTML = '<div class="streak-toast-mascot">' + sparks + '<img src="./icon-192.png" alt="Capybara chúc mừng bạn"></div><div class="streak-toast-copy"><strong>Ngọn lửa đã bùng lên!</strong><span>Capybara chúc mừng chuỗi ' + esc(days) + ' ngày học của bạn.</span></div>';
-    document.body.appendChild(toastNode);
+    const particles = reduceMotion ? '' : '<i class="celebration-particle particle-a"></i><i class="celebration-particle particle-b"></i><i class="celebration-particle particle-c"></i><i class="celebration-particle particle-d"></i>';
+    const overlay = document.createElement('div');
+    overlay.id = 'streakCelebrationOverlay';
+    overlay.className = 'streak-celebration-overlay' + (reduceMotion ? ' motion-reduced' : '');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'streakCelebrationTitle');
+    overlay.addEventListener('click', event => { if (event.target === overlay) dismissStreakCelebration(); });
+    overlay.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); dismissStreakCelebration(); } });
+    overlay.innerHTML = '<div class="streak-celebration-backdrop"></div><section class="streak-celebration-card"><button type="button" class="streak-celebration-close" aria-label="Đóng chúc mừng" onclick="dismissStreakCelebration()">×</button><div class="streak-celebration-mascot"><img src="./icon-192.png" alt="Capybara chúc mừng bạn"></div><div class="streak-celebration-flame" aria-hidden="true"><span class="celebration-unlit">' + streakFlameMarkup(window.streakLevelFor(days), 'ash') + '</span><span class="celebration-lit">' + streakFlameMarkup(window.streakLevelFor(days), 'learned') + '</span><i class="flame-shockwave"></i>' + particles + '</div><div class="streak-celebration-count" aria-label="Chuỗi học tăng từ ' + esc(previousDays || 0) + ' lên ' + esc(days) + ' ngày"><span class="count-previous">' + esc(previousDays || 0) + '</span><span class="count-arrow" aria-hidden="true">→</span><strong class="count-current">' + esc(days) + '</strong><span class="count-unit">ngày</span></div><div class="streak-celebration-copy"><span class="streak-celebration-eyebrow">Chuỗi học hôm nay</span><h2 id="streakCelebrationTitle">Ngọn lửa đã bùng lên!</h2><p>Capybara chúc mừng bạn. Học thêm một chút mỗi ngày nhé!</p></div><div class="streak-celebration-week"><span class="streak-celebration-week-title">Hành trình tuần này</span>' + streakWeekMarkup(true) + '</div><button type="button" class="btn streak-celebration-continue" onclick="dismissStreakCelebration()">Tiếp tục học</button></section></div>';
+    document.body.appendChild(overlay);
     if (ignitionToastTimer) clearTimeout(ignitionToastTimer);
-    ignitionToastTimer = setTimeout(() => toastNode.remove(), 4200);
+    ignitionToastTimer = setTimeout(() => dismissStreakCelebration(), 6800);
+    requestAnimationFrame(() => overlay.querySelector('.streak-celebration-close')?.focus({ preventScroll: true }));
   };
 
   window.finishActivity = function (sid, correct, minutes, details) {
@@ -1527,8 +1702,8 @@
     save();
     const current = window.calculateStudyStreak();
     if (!alreadyStudied) {
-      window.launchStreakIgnition(current.count);
-      if (STREAK_MILESTONES.includes(current.count) && current.count > before.count) setTimeout(() => showStreakMilestone(current.count), 420);
+      window.launchStreakIgnition(current.count, before.count);
+      if (STREAK_MILESTONES.includes(current.count) && current.count > before.count) setTimeout(() => showStreakMilestone(current.count), 7000);
     } else toast('Buổi học đã được ghi nhận. Chuỗi hiện tại: ' + current.count + ' ngày.');
   };
 
