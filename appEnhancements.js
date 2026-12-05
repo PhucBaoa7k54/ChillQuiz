@@ -49,6 +49,9 @@
   let cachedSpeechVoices = [];
   let speechFallbackController = null;
   let activeDictionaryAudio = null;
+  let sharedSpeechController = null;
+  let activeSharedAudio = null;
+  let activeSharedAudioUrl = '';
 
   function normalizedSearch(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLocaleLowerCase('vi').trim();
@@ -780,6 +783,21 @@
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     speechFallbackController?.abort();
     speechFallbackController = null;
+    sharedSpeechController?.abort();
+    sharedSpeechController = null;
+    if (activeSharedAudio) {
+      activeSharedAudio.onended = null;
+      activeSharedAudio.onerror = null;
+      activeSharedAudio.onplaying = null;
+      activeSharedAudio.pause();
+      activeSharedAudio.removeAttribute('src');
+      activeSharedAudio.load();
+      activeSharedAudio = null;
+    }
+    if (activeSharedAudioUrl) {
+      URL.revokeObjectURL(activeSharedAudioUrl);
+      activeSharedAudioUrl = '';
+    }
     if (activeDictionaryAudio) {
       activeDictionaryAudio.onended = null;
       activeDictionaryAudio.onerror = null;
@@ -904,6 +922,75 @@
     }
   }
 
+  async function playSharedSpeech(word, language, rate, token, button, resetButton) {
+    if (!syncUser) return false;
+    const client = syncFormConfig();
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    const accessToken = data?.session?.access_token;
+    if (!accessToken) throw new Error('Phiên đăng nhập đã hết hạn.');
+
+    const controller = new AbortController();
+    sharedSpeechController = controller;
+    try {
+      const response = await fetch('/api/speak-vocabulary', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer ' + accessToken
+        },
+        body: JSON.stringify({ text: word, language, speed: rate }),
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error('Dịch vụ phát âm chung chưa sẵn sàng.');
+      const blob = await response.blob();
+      if (!blob.size || !/^audio\//i.test(blob.type || '')) throw new Error('Dữ liệu âm thanh không hợp lệ.');
+      if (token !== speechPlaybackToken || controller.signal.aborted) return true;
+
+      const audioUrl = URL.createObjectURL(blob);
+      const audio = new Audio(audioUrl);
+      audio.preload = 'auto';
+      audio.playsInline = true;
+      audio.volume = 1;
+      activeSharedAudio = audio;
+      activeSharedAudioUrl = audioUrl;
+      window.__activeAudio = audio;
+      window.__activeUtterance = null;
+      let finished = false;
+      const finish = (failed = false) => {
+        if (finished || token !== speechPlaybackToken) return;
+        finished = true;
+        clearTimeout(speechWatchdog);
+        speechWatchdog = 0;
+        if (activeSharedAudio === audio) activeSharedAudio = null;
+        if (window.__activeAudio === audio) window.__activeAudio = null;
+        if (activeSharedAudioUrl === audioUrl) {
+          URL.revokeObjectURL(audioUrl);
+          activeSharedAudioUrl = '';
+        }
+        if (failed) audio.pause();
+        resetButton();
+        if (failed) toast('Không phát được giọng đọc chung. Hãy thử lại khi có kết nối mạng.');
+      };
+      audio.onplaying = () => {
+        if (token !== speechPlaybackToken || !button) return;
+        button.disabled = false;
+        button.setAttribute('aria-label', 'Đang phát âm ' + word + ' · nhấn để dừng');
+        button.textContent = '⏹';
+      };
+      audio.onended = () => finish(false);
+      audio.onerror = () => finish(true);
+      speechWatchdog = setTimeout(() => finish(true), 25000);
+      await audio.play();
+      return token === speechPlaybackToken;
+    } catch (playError) {
+      if (token !== speechPlaybackToken || controller.signal.aborted) return true;
+      throw playError;
+    } finally {
+      if (sharedSpeechController === controller) sharedSpeechController = null;
+    }
+  }
+
   window.speakVocabulary = async function (term, speed, button) {
     if (button && button.getAttribute('aria-pressed') === 'true') {
       stopVocabularySpeech();
@@ -940,6 +1027,21 @@
     try {
       await window.ChillPronunciation?.releaseAudioResources?.();
       if (token !== speechPlaybackToken) return;
+      if (syncUser) {
+        try {
+          const played = await playSharedSpeech(word, language, requestedRate, token, button, resetButton);
+          if (played) return;
+        } catch (_) {
+          if (token !== speechPlaybackToken) return;
+          resetButton();
+          toast('Không tải được giọng đọc đồng nhất. Hãy kiểm tra kết nối rồi thử lại.');
+          return;
+        }
+        if (token !== speechPlaybackToken) return;
+        resetButton();
+        toast('Không thể phát giọng đọc đồng nhất. Hãy đăng nhập lại rồi thử lại.');
+        return;
+      }
       const speechAvailable = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
       if (speechAvailable) {
         window.speechSynthesis.cancel();
