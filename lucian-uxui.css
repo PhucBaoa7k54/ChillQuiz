@@ -686,3 +686,66 @@ html,body { max-width: 100%; overflow-x: clip; }
   .streak-week-links i.is-linked { animation: none!important; }
   .streak-week-day.is-igniting .week-day-mark,.streak-week-day.is-igniting .week-day-flame,.streak-week-day.is-igniting .week-day-mark::after { animation: none!important; }
 }
+
+/* UI Peak inspired Merging Chips: touch-friendly multi-group library filters. */
+.library-chip-filter {
+  margin: var(--space-md) 0 var(--space-lg);
+  padding: 13px 15px 9px;
+  border: 1px solid var(--color-rule);
+  border-radius: calc(var(--radius-card) - 4px);
+  background: color-mix(in oklab,var(--color-card) 78%,var(--color-paper));
+  box-shadow: inset 0 1px 0 color-mix(in oklab,white 78%,transparent),0 7px 20px -15px oklch(20% .014 255 / .28);
+}
+.library-chip-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px 14px; margin:0 1px 8px; }
+.library-chip-heading strong { color:var(--color-ink); font-size:var(--text-sm); font-weight:600; }
+.library-filter-status { color:var(--color-muted); font-size:var(--text-xs); }
+.library-merge-chips { display:flex; align-items:center; gap:8px; min-width:0; overflow-x:auto; padding:3px 3px 7px; overscroll-behavior-inline:contain; scrollbar-width:thin; touch-action:pan-x; }
+.library-merge-chip {
+  flex:0 0 auto;
+  min-height:44px;
+  padding:9px 14px;
+  border:1px solid var(--color-edge);
+  border-radius:var(--radius-pill);
+  background:var(--color-paper-2);
+  color:var(--color-ink-2);
+  font:600 var(--text-sm)/1.2 var(--font-display);
+  white-space:nowrap;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform 300ms var(--ease-spring),background-color 220ms var(--ease-out),border-color 220ms var(--ease-out),color 220ms var(--ease-out),box-shadow 220ms var(--ease-out),border-radius 220ms var(--ease-out);
+}
+.library-merge-chip.is-selected {
+  border-color:var(--color-brand-edge);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+  box-shadow:inset 0 1px 0 color-mix(in oklab,white 72%,transparent),0 3px 9px color-mix(in oklab,var(--color-brand) 14%,transparent);
+}
+.library-merge-chip.is-joined-right { margin-right:-4px; border-top-right-radius:12px; border-bottom-right-radius:12px; }
+.library-merge-chip.is-joined-left { margin-left:-4px; border-top-left-radius:12px; border-bottom-left-radius:12px; border-left-color:transparent; }
+.library-merge-chip.is-joining { animation:uipeak-chip-join 380ms var(--ease-spring) both; }
+.library-merge-chip.is-splitting { animation:uipeak-chip-split 260ms var(--ease-spring) both; }
+@keyframes uipeak-chip-join { 0%{transform:scale(.94)} 58%{transform:scale(1.055)} 100%{transform:scale(1)} }
+@keyframes uipeak-chip-split { 0%{transform:scale(1.035)} 100%{transform:scale(.985)} }
+.library-merge-chip:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .library-merge-chip:hover { transform:translateY(-1px); box-shadow:0 5px 12px color-mix(in oklab,var(--color-brand) 14%,transparent); }
+  .setcard { transition:transform 360ms var(--ease-spring),box-shadow 240ms var(--ease-out); }
+  .setcard:hover { transform:translateY(-3px) scale(1.006); box-shadow:var(--shadow-card); }
+  .home-card-preview { transition:transform 360ms var(--ease-spring); }
+  .home-card-preview:hover { transform:translateY(-3px); }
+}
+@media (hover:none) {
+  .library-merge-chip:active { transform:scale(.97); }
+  .setcard:active,.home-card-preview:active { transform:scale(.99); }
+}
+@media (max-width:42rem) {
+  .library-chip-filter { margin-block:12px 16px; padding:11px 10px 7px; }
+  .library-chip-heading { align-items:flex-start; flex-direction:column; gap:2px; margin-inline:3px; }
+  .library-merge-chips { scrollbar-width:none; }
+  .library-merge-chips::-webkit-scrollbar { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .library-merge-chip { transition:none!important; }
+  .library-merge-chip.is-joining,.library-merge-chip.is-splitting { animation:none!important; }
+  .setcard,.home-card-preview { transition:none!important; }
+}
