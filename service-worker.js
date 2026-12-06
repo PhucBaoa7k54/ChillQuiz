@@ -1,5 +1,5 @@
-const CACHE = 'chill-english-shell-v31';
-const SHELL = ['./index.html', './pronunciationService.js', './appEnhancements.js', './lucian-uxui.css', './lucian-uxui.js', './lucian-components.css', './lucian-components.js', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './favicon-32x32.png', './favicon-16x16.png', './icon-192.png', './icon-512.png', './og-image.png'];
+const CACHE = 'chill-english-shell-v32';
+const SHELL = ['./index.html', './pronunciationService.js', './appEnhancements.js', './lucian-uxui.css', './lucian-uxui.js', './lucian-components.css', './lucian-components.js', './manifest.webmanifest', './apple-touch-icon.png', './favicon-32x32.png', './favicon-16x16.png', './icon-192.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
@@ -26,11 +26,17 @@ self.addEventListener('notificationclick', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE).then(cache => cache.put('./index.html', copy));
-      return response;
-    }).catch(() => caches.match('./index.html')));
+    const refresh = fetch(event.request).then(response => {
+      if (!response.ok) throw new Error('Page request failed');
+      return caches.open(CACHE).then(cache => cache.put('./index.html', response.clone())).then(() => response);
+    }).catch(() => null);
+    event.waitUntil(refresh.then(() => {}));
+    event.respondWith(caches.match('./index.html').then(cached => cached || refresh).then(response =>
+      response || new Response('Không có kết nối. Hãy thử mở lại khi có mạng.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      })
+    ));
     return;
   }
   event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request)));
