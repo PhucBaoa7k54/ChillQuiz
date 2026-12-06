@@ -247,6 +247,30 @@
     document.querySelectorAll('button[onclick*="exportData"], button[onclick*="exportSet"], button[onclick*="exportCsv"]').forEach(button => button.classList.add('u008-btn'));
   }
 
+  function prepareGravityButtons() {
+    if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    document.querySelectorAll('.upeak-gravity').forEach(button => {
+      if (button.dataset.gravityBound === 'true') return;
+      button.dataset.gravityBound = 'true';
+      button.addEventListener('pointermove',event => {
+        if (reducedMotion.matches || event.pointerType === 'touch') return;
+        const rect = button.getBoundingClientRect();
+        const x = (event.clientX - rect.left - rect.width / 2) / Math.max(1,rect.width / 2);
+        const y = (event.clientY - rect.top - rect.height / 2) / Math.max(1,rect.height / 2);
+        button.style.setProperty('--upeak-x',Math.max(-2,Math.min(2,x * 2)) + 'px');
+        button.style.setProperty('--upeak-y',Math.max(-2,Math.min(2,y * 2)) + 'px');
+      },{passive:true});
+      button.addEventListener('pointerleave',() => {
+        button.style.removeProperty('--upeak-x');
+        button.style.removeProperty('--upeak-y');
+      });
+      button.addEventListener('pointercancel',() => {
+        button.style.removeProperty('--upeak-x');
+        button.style.removeProperty('--upeak-y');
+      });
+    });
+  }
+
   function refresh() {
     refreshQueued = false;
     prepareNavIndicator();
@@ -798,7 +822,7 @@
     wrapAsyncAction('saveSet','button[onclick*="saveSet("]');
     wrapAsyncAction('syncCloudNow','button[onclick*="syncCloudNow"]');
     wrapAsyncAction('saveSettings','button[onclick*="saveSettings"]');
-    prepareSearch(); prepareAccount(); prepareSteppers(); prepareSwitchesAndButtons();
+    prepareSearch(); prepareAccount(); prepareSteppers(); prepareSwitchesAndButtons(); prepareGravityButtons();
     prepareFlipCards(); prepareEntrance(); prepareDangerAndSlider(); prepareFloatingNav(); prepareStreakIgnition();
   }
   function scheduleRefresh() {
@@ -807,20 +831,6 @@
     requestAnimationFrame(refresh);
   }
 
-  document.addEventListener('pointermove',event => {
-    if (reducedMotion.matches || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
-    const button = event.target.closest('.upeak-gravity');
-    if (!button) return;
-    const rect = button.getBoundingClientRect();
-    const x = (event.clientX - rect.left - rect.width / 2) / Math.max(1,rect.width / 2);
-    const y = (event.clientY - rect.top - rect.height / 2) / Math.max(1,rect.height / 2);
-    button.style.setProperty('--upeak-x',Math.max(-2,Math.min(2,x * 2)) + 'px');
-    button.style.setProperty('--upeak-y',Math.max(-2,Math.min(2,y * 2)) + 'px');
-  },{passive:true});
-  document.addEventListener('pointerleave',event => {
-    const button = event.target.closest?.('.upeak-gravity');
-    if (button) { button.style.removeProperty('--upeak-x'); button.style.removeProperty('--upeak-y'); }
-  },true);
   document.addEventListener('pointerdown',event => {
     const button = event.target.closest('.u458-orb');
     button?.classList.add('is-recording');
@@ -920,50 +930,12 @@
 
   function prepareAnimationSwitch() {
     applyAnimationPreference();
-    const label = document.querySelector('.settings-animation-panel .ui-switch');
-    const input = label?.querySelector('.ui-switch__input');
-    const track = label?.querySelector('.ui-switch__track');
-    const thumb = label?.querySelector('.ui-switch__thumb');
-    if (!label || !input || !track || !thumb || label.dataset.dragReady === 'true') return;
-    label.dataset.dragReady = 'true';
-
-    track.addEventListener('pointerdown',event => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      event.preventDefault();
-      const rect = track.getBoundingClientRect();
-      const max = Math.max(0,track.clientWidth - thumb.offsetWidth - 4);
-      const setThumb = clientX => {
-        const value = Math.max(0,Math.min(max,clientX - rect.left - thumb.offsetWidth / 2));
-        label.style.setProperty('--ui-switch-thumb-x',value + 'px');
-      };
-      const finish = clientX => {
-        if (typeof clientX === 'number') {
-          setThumb(clientX);
-          input.checked = (clientX - rect.left) >= rect.width / 2;
-          input.dispatchEvent(new Event('change',{bubbles:true}));
-        }
-        label.classList.remove('is-dragging');
-        label.style.removeProperty('--ui-switch-thumb-x');
-        track.removeEventListener('pointermove',move);
-        track.removeEventListener('pointerup',up);
-        track.removeEventListener('pointercancel',cancel);
-      };
-      const move = moveEvent => {
-        label.classList.add('is-dragging');
-        setThumb(moveEvent.clientX);
-      };
-      const up = upEvent => finish(upEvent.clientX);
-      const cancel = () => finish();
-      label.classList.add('is-dragging');
-      setThumb(event.clientX);
-      try { track.setPointerCapture(event.pointerId); } catch (_) {}
-      track.addEventListener('pointermove',move);
-      track.addEventListener('pointerup',up);
-      track.addEventListener('pointercancel',cancel);
-    });
+    const input = document.querySelector('.settings-animation-panel .ui-switch__input[name="animations"]');
+    if (!input || input.dataset.changeBound === 'true') return;
+    input.dataset.changeBound = 'true';
+    input.addEventListener('change',() => window.setAnimationsEnabled(input.checked));
   }
 
-  reducedMotion.addEventListener?.('change',applyAnimationPreference);
   const observer = new MutationObserver(prepareAnimationSwitch);
   observer.observe(document.body,{subtree:true,childList:true});
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',prepareAnimationSwitch,{once:true});
