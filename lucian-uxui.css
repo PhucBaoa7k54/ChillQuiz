@@ -915,3 +915,9 @@ input[type="checkbox"].upeak-switch:active::before { scale:1.12 .9; }
 .u458-orb.is-recording { animation:u458-orb-breathe 560ms ease-in-out infinite alternate; }
 @keyframes u458-orb-breathe { to { box-shadow:0 0 0 9px color-mix(in oklab,var(--color-brand) 18%,transparent),0 0 28px color-mix(in oklab,var(--color-brand) 30%,transparent); } }
 @media (prefers-reduced-motion:reduce) { .u458-orb.is-recording { animation:none!important; } }
+
+.review-size-option[aria-pressed="true"] { border-color:var(--color-brand-edge)!important; background:var(--color-brand-soft)!important; color:var(--color-brand)!important; }
+@media (prefers-reduced-motion:reduce) {
+  .review-mode-picker.u039-segmented::before,.review-mode-option,.upeak-stepper-button,
+  .u458-orb,.u460-trigger,.u460-item,.u343-rocket { animation:none!important; transition:none!important; }
+}
