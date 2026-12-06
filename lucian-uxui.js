@@ -7,7 +7,7 @@
   document.body.classList.add('ux');
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const holdTargets = '#confirmDeleteSet, #confirmClearData';
+  const holdTargets = '#confirmDeleteSet';
   let refreshQueued = false;
 
   function prepareNavIndicator() {
@@ -223,7 +223,7 @@
       const hint = document.createElement('span');
       hint.id = hintId;
       hint.className = 'u003-hint';
-      hint.textContent = 'Giữ nút trong 1,2 giây để xác nhận thao tác xóa.';
+      hint.textContent = 'Giữ nút trong 1,1 giây để xác nhận thao tác xóa.';
       document.body.append(hint);
     }
     document.querySelectorAll(holdTargets).forEach(button => {
@@ -276,7 +276,7 @@
   }, true);
 
   const holdState = new WeakMap();
-  const holdDuration = 1200;
+  const holdDuration = 1100;
   function clearHold(button, keepArmed = false) {
     const state = holdState.get(button);
     if (state?.frame) cancelAnimationFrame(state.frame);
@@ -370,5 +370,522 @@
 
   window.addEventListener('resize', scheduleRefresh, { passive: true });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh, { once: true });
+  refresh();
+})();
+
+/* UI Peak + Lucian Labs components for the current Chill English Quiz controls. */
+(() => {
+  'use strict';
+  if (window.__chillPeakLucianPlus) return;
+  window.__chillPeakLucianPlus = true;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const timers = new WeakMap();
+  let toastSequence = 0;
+  let refreshQueued = false;
+  const observedFlip = new WeakSet();
+
+  function makeToast(message, undo) {
+    const root = document.getElementById('toastroot');
+    if (!root) return null;
+    const toast = document.createElement('div');
+    toast.className = 'toast u070-toast u435-toast';
+    toast.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.className = 'toast-message';
+    text.textContent = String(message || '');
+    toast.append(text);
+    if (/^(Đã lưu|Đã đồng bộ|Đã cập nhật)/i.test(String(message || ''))) toast.classList.add('is-done');
+    if (typeof undo === 'function') {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'toast-action';
+      action.textContent = 'Hoàn tác';
+      action.setAttribute('aria-label', 'Hoàn tác thao tác vừa thực hiện');
+      action.addEventListener('click', () => {
+        const callback = toast.__undo;
+        toast.__undo = null;
+        if (callback) callback();
+        toast.remove();
+      }, { once: true });
+      toast.__undo = undo;
+      toast.append(action);
+    }
+    toast.dataset.toastId = String(++toastSequence);
+    root.append(toast);
+    while (root.children.length > 4) root.firstElementChild?.remove();
+    const timer = window.setTimeout(() => toast.remove(), typeof undo === 'function' ? 5200 : 3800);
+    timers.set(toast, timer);
+    return toast;
+  }
+  window.toast = message => makeToast(message);
+  window.toastUndo = (message, undo) => makeToast(message, undo);
+
+  function selectReviewMode(button) {
+    const picker = button.closest('.review-mode-picker');
+    if (!picker) return;
+    picker.querySelectorAll('.review-mode-option').forEach(option => {
+      const selected = option === button;
+      option.setAttribute('aria-pressed', String(selected));
+      option.classList.toggle('is-active', selected);
+    });
+    picker.dataset.active = button.dataset.mode || 'listen';
+  }
+  document.addEventListener('click', event => {
+    const option = event.target.closest('.review-mode-option');
+    if (option) selectReviewMode(option);
+  });
+
+  function wrapStreakIgnition() {
+    const base = window.launchStreakIgnition;
+    if (typeof base !== 'function' || base.__uStreakWrapped) return;
+    const wrapped = function () {
+      try { sessionStorage.setItem('chill-streak-ignition-day', typeof today === 'function' ? today() : ''); } catch (_) {}
+      return base.apply(this,arguments);
+    };
+    wrapped.__uStreakWrapped = true;
+    window.launchStreakIgnition = wrapped;
+  }
+  function prepareStreakIgnition() {
+    const card = document.querySelector('.streak-card');
+    if (!card) return;
+    let ignitionDay = '';
+    try { ignitionDay = sessionStorage.getItem('chill-streak-ignition-day') || ''; } catch (_) {}
+    if (!ignitionDay || (typeof today === 'function' && ignitionDay !== today())) return;
+    card.classList.add('is-igniting');
+    try { sessionStorage.removeItem('chill-streak-ignition-day'); } catch (_) {}
+    window.setTimeout(() => card.classList.remove('is-igniting'),1200);
+  }
+
+  function wrapBeginReview() {
+    if (typeof window.beginSpacedReview !== 'function' || window.beginSpacedReview.__modeWrapped) return;
+    const base = window.beginSpacedReview;
+    const wrapped = function () {
+      window.reviewRecallMode = document.querySelector('.review-mode-option[aria-pressed="true"]')?.dataset.mode === 'meaning' ? 'meaning' : 'listen';
+      return base.apply(this, arguments);
+    };
+    wrapped.__modeWrapped = true;
+    window.beginSpacedReview = wrapped;
+  }
+  function wrapReviewSpeech() {
+    if (typeof window.speakVocabulary !== 'function' || window.speakVocabulary.__modeWrapped) return;
+    const base = window.speakVocabulary;
+    const wrapped = function (term) {
+      const inReview = !!document.querySelector('#studyArea .active-recall-session, #studyArea .review-summary');
+      if (inReview && window.reviewRecallMode === 'meaning') return;
+      document.querySelectorAll('.u476-speaking').forEach(item => item.classList.remove('u476-speaking'));
+      const wanted = String(term || '').trim().toLocaleLowerCase('en');
+      document.querySelectorAll('.term,.preview-word').forEach(item => {
+        if (item.textContent.trim().toLocaleLowerCase('en') === wanted) item.classList.add('u476-speaking');
+      });
+      document.querySelectorAll('button[onclick*="speakVocabulary"]').forEach(button => {
+        if ((button.getAttribute('aria-label') || '').toLocaleLowerCase('en').includes(wanted) || button.closest('.preview-card')?.querySelector('.preview-word')?.textContent.trim().toLocaleLowerCase('en') === wanted) {
+          button.classList.add('u476-read-button','is-speaking');
+          window.setTimeout(() => button.classList.remove('is-speaking'), 1700);
+        }
+      });
+      return base.apply(this, arguments);
+    };
+    wrapped.__modeWrapped = true;
+    window.speakVocabulary = wrapped;
+  }
+  function wrapActiveRecallRender() {
+    if (typeof window.drawSpacedKnowledgeQuestion === 'function' && !window.drawSpacedKnowledgeQuestion.__modeWrapped) {
+      const base = window.drawSpacedKnowledgeQuestion;
+      const wrapped = function () {
+        const result = base.apply(this, arguments);
+        if (window.reviewRecallMode !== 'meaning') return result;
+        const question = typeof reviewTest !== 'undefined' && reviewTest?.questions?.[reviewTest.index];
+        if (!question || question.level !== 3) return result;
+        const heading = document.getElementById('recallQuestionTitle');
+        if (heading) heading.textContent = 'Mức 3 · Dịch nghĩa';
+        const prompt = document.querySelector('.recall-audio-prompt');
+        if (prompt) {
+          const meaning = document.createElement('div');
+          meaning.className = 'recall-meaning recall-meaning-translation';
+          meaning.textContent = question.item.card.meaning || 'Chưa có nghĩa tiếng Việt cho từ này.';
+          const pos = document.createElement('div');
+          pos.className = 'recall-pos';
+          pos.textContent = question.item.card.pos || 'Từ vựng';
+          prompt.replaceWith(meaning, pos);
+        }
+        return result;
+      };
+      wrapped.__modeWrapped = true;
+      window.drawSpacedKnowledgeQuestion = wrapped;
+    }
+    if (typeof window.drawSpacedTestBriefing === 'function' && !window.drawSpacedTestBriefing.__modeWrapped) {
+      const base = window.drawSpacedTestBriefing;
+      const wrapped = function () {
+        const result = base.apply(this, arguments);
+        if (window.reviewRecallMode === 'meaning') {
+          const fact = document.querySelector('.active-recall-briefing .review-test-facts li:nth-child(3)');
+          if (fact) fact.innerHTML = '<b>Sắp thành thạo:</b> dịch nghĩa tiếng Việt sang tiếng Anh.';
+        }
+        return result;
+      };
+      wrapped.__modeWrapped = true;
+      window.drawSpacedTestBriefing = wrapped;
+    }
+  }
+
+  function wrapAsyncAction(name, selector) {
+    const base = window[name];
+    if (typeof base !== 'function' || base.__u438Wrapped) return;
+    const wrapped = function () {
+      const button = document.querySelector(selector);
+      if (!button || button.disabled) return base.apply(this, arguments);
+      const label = button.innerHTML;
+      button.classList.add('u438-btn','is-saving');
+      button.setAttribute('aria-busy','true');
+      button.innerHTML = '<span class="u438-spinner" aria-hidden="true"></span><span>Đang lưu…</span>';
+      let result;
+      try { result = base.apply(this, arguments); }
+      catch (error) {
+        restoreButton(button,label,false);
+        throw error;
+      }
+      return Promise.resolve(result).then(value => {
+        restoreButton(button,label,true);
+        return value;
+      }, error => {
+        restoreButton(button,label,false);
+        throw error;
+      });
+    };
+    wrapped.__u438Wrapped = true;
+    window[name] = wrapped;
+  }
+  function restoreButton(button, label, success) {
+    if (!button?.isConnected) return;
+    button.classList.remove('is-saving');
+    button.removeAttribute('aria-busy');
+    if (success) {
+      button.classList.add('is-done');
+      button.innerHTML = '<span aria-hidden="true">✓</span><span>Đã lưu</span>';
+      window.setTimeout(() => {
+        if (!button.isConnected) return;
+        button.classList.remove('is-done');
+        button.innerHTML = label;
+      }, 1300);
+    } else button.innerHTML = label;
+  }
+
+  function prepareSearch() {
+    const input = document.getElementById('globalSearch');
+    const box = input?.closest('.searchbox');
+    if (!input || !box) return;
+    box.classList.add('u027-searchbox');
+    if (!box.querySelector('.u471-command')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'u471-command';
+      button.textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+      button.setAttribute('aria-label','Tìm kiếm, phím tắt Ctrl hoặc Command K');
+      button.title = 'Tìm kiếm (Ctrl/⌘ K)';
+      button.addEventListener('click', () => input.focus());
+      box.append(button);
+    }
+  }
+  document.addEventListener('keydown', event => {
+    if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+    event.preventDefault();
+    document.getElementById('globalSearch')?.focus();
+  });
+
+  function prepareAccount() {
+    document.getElementById('accountPill')?.classList.add('u408-trigger');
+    document.getElementById('accountDropdown')?.classList.add('u408-menu');
+  }
+  function prepareSteppers() {
+    for (const id of ['target','testCount']) {
+      const field = document.getElementById(id);
+      if (!field || field.closest('.upeak-stepper')) continue;
+      const wrapper = document.createElement('div');
+      wrapper.className = 'upeak-stepper';
+      field.before(wrapper);
+      const decrement = document.createElement('button');
+      decrement.type = 'button'; decrement.className = 'upeak-stepper-button'; decrement.textContent = '−';
+      decrement.setAttribute('aria-label', id === 'target' ? 'Giảm số phút học' : 'Giảm số câu hỏi');
+      const increment = document.createElement('button');
+      increment.type = 'button'; increment.className = 'upeak-stepper-button'; increment.textContent = '+';
+      increment.setAttribute('aria-label', id === 'target' ? 'Tăng số phút học' : 'Tăng số câu hỏi');
+      wrapper.append(decrement,field,increment);
+      const stepField = direction => {
+        if (field instanceof HTMLSelectElement) {
+          const next = Math.max(0,Math.min(field.options.length - 1,field.selectedIndex + direction));
+          field.selectedIndex = next;
+        } else {
+          const step = id === 'target' ? 5 : Number(field.step) || 1;
+          const min = Number(field.min) || 1;
+          const max = Number(field.max) || 999;
+          field.value = String(Math.max(min,Math.min(max,(Number(field.value) || min) + direction * step)));
+        }
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        field.dispatchEvent(new Event('change',{bubbles:true}));
+      };
+      decrement.addEventListener('click',() => stepField(-1));
+      increment.addEventListener('click',() => stepField(1));
+      field.classList.add('u039-select');
+    }
+    document.getElementById('viewType')?.classList.add('u039-select');
+    const picker = document.querySelector('.review-size-picker');
+    if (picker) {
+      picker.classList.add('u039-segmented');
+      picker.querySelectorAll('.review-size-option').forEach(button => button.classList.add('u039-option'));
+    }
+  }
+
+  function prepareSwitchesAndButtons() {
+    document.querySelectorAll('input[type="checkbox"]').forEach(input => input.classList.add('upeak-switch'));
+    const cloudSummary = document.getElementById('syncSettingsSummary');
+    const cloudText = (document.getElementById('syncStatus')?.textContent || '').toLocaleLowerCase('vi');
+    if (cloudSummary) cloudSummary.classList.toggle('u079-skeleton',/đang tải|đang đồng bộ|đang kết nối/.test(cloudText));
+    document.querySelectorAll('button[onclick*="saveSet("],button[onclick*="syncCloudNow"],button[onclick*="saveSettings"],#authSubmit').forEach(button => button.classList.add('u438-btn'));
+    document.querySelectorAll('.btn:not(.secondary):not(.ghost):not(.danger):not(.u003-btn)').forEach(button => button.classList.add('upeak-gravity'));
+    document.querySelectorAll('button[onclick*="speakVocabulary"]').forEach(button => button.classList.add('u476-read-button'));
+    document.querySelectorAll('button[onclick*="openQuickPronunciation"],button[onclick*="startPronunciation"]').forEach(button => button.classList.add('u458-orb'));
+    document.querySelectorAll('.pron-wave').forEach(wave => wave.classList.add('u458-wave'));
+    document.querySelectorAll('.review-reminder-toast').forEach(item => item.classList.add('u070-toast','u435-toast'));
+  }
+
+  function measureFlashcard(card) {
+    const inner = card.querySelector('.flashcard-inner');
+    if (!inner) return;
+    card.classList.add('u469-pageflip');
+    const faces = [...inner.querySelectorAll('.flashcard-face')];
+    const height = Math.max(230,...faces.map(face => face.scrollHeight || face.offsetHeight));
+    const value = Math.ceil(height + 10) + 'px';
+    if (inner.style.getPropertyValue('--u469-height') !== value) inner.style.setProperty('--u469-height',value);
+  }
+  function prepareFlipCards() {
+    document.querySelectorAll('.flashcard').forEach(card => {
+      if (!observedFlip.has(card)) {
+        observedFlip.add(card);
+        if ('ResizeObserver' in window) {
+          const observer = new ResizeObserver(() => requestAnimationFrame(() => measureFlashcard(card)));
+          card.querySelectorAll('.flashcard-face').forEach(face => observer.observe(face));
+          card.__u469Observer = observer;
+        }
+      }
+      requestAnimationFrame(() => measureFlashcard(card));
+    });
+    document.querySelectorAll('.home-card-preview').forEach(preview => {
+      if (preview.dataset.u469Prepared === 'true' || preview.querySelector('.home-card-empty')) return;
+      const content = [...preview.children].find(node => !node.classList.contains('preview-top') && !node.classList.contains('preview-bottom'));
+      if (!content) return;
+      const word = content.querySelector('.preview-word');
+      const ipa = content.querySelector('.preview-ipa');
+      const meaning = content.querySelector('.preview-meaning');
+      const definition = content.querySelector('.preview-definition');
+      const example = content.querySelector('.preview-example');
+      if (!word) return;
+      const inner = document.createElement('div'); inner.className = 'home-preview-inner';
+      const front = document.createElement('div'); front.className = 'home-preview-face home-preview-front';
+      const back = document.createElement('div'); back.className = 'home-preview-face home-preview-back';
+      front.append(word);
+      if (ipa) front.append(ipa);
+      const speak = document.createElement('button');
+      speak.type = 'button'; speak.className = 'btn secondary small home-preview-speaker';
+      speak.textContent = '🔊 Nghe'; speak.setAttribute('aria-label','Nghe từ ' + word.textContent.trim());
+      speak.addEventListener('click',event => { event.stopPropagation(); window.speakVocabulary?.(word.textContent.trim()); });
+      front.append(speak);
+      if (meaning) back.append(meaning);
+      if (definition) back.append(definition);
+      if (example) back.append(example);
+      inner.append(front,back);
+      content.replaceWith(inner);
+      preview.classList.add('u469-pageflip');
+      preview.dataset.u469Prepared = 'true';
+      preview.setAttribute('tabindex','0');
+      preview.setAttribute('role','group');
+      preview.setAttribute('aria-label','Thẻ xem trước. Chạm hoặc nhấn Enter để lật thẻ.');
+      const flip = () => {
+        const flipped = preview.classList.toggle('is-flipped');
+        preview.setAttribute('aria-expanded',String(flipped));
+        front.setAttribute('aria-hidden',String(flipped));
+        back.setAttribute('aria-hidden',String(!flipped));
+      };
+      preview.addEventListener('click',event => { if (!event.target.closest('button,a,input')) flip(); });
+      preview.addEventListener('keydown',event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === preview) { event.preventDefault(); flip(); } });
+      const measure = () => {
+        const height = Math.max(112,front.scrollHeight || 0,back.scrollHeight || 0);
+        const value = Math.ceil(height + 8) + 'px';
+        if (inner.style.getPropertyValue('--u469-home-height') !== value) inner.style.setProperty('--u469-home-height',value);
+      };
+      if ('ResizeObserver' in window) {
+        const observer = new ResizeObserver(() => requestAnimationFrame(measure));
+        observer.observe(front); observer.observe(back); preview.__u469Observer = observer;
+      }
+      requestAnimationFrame(measure);
+    });
+    const reviewSummary = document.querySelector('#studyArea .review-summary');
+    if (reviewSummary) {
+      const micButtons = document.querySelectorAll('#studyArea button[onclick*="openQuickPronunciation"],#studyArea button[onclick*="startPronunciation"]');
+      micButtons.forEach(button => button.remove());
+      if (window.reviewRecallMode === 'meaning') document.querySelectorAll('#studyArea .review-summary .pron-inline-actions').forEach(actions => actions.remove());
+    }
+  }
+
+  function prepareEntrance() {
+    document.querySelectorAll('.setcard,.stat').forEach((element,index) => {
+      element.classList.add('u216-entry');
+      element.style.setProperty('--u216-index',String(Math.min(index,12)));
+    });
+  }
+  function prepareDangerAndSlider() {
+    document.querySelectorAll('#confirmDeleteSet').forEach(button => button.classList.add('u003-btn'));
+    const field = document.getElementById('clearDataPhrase');
+    const button = document.getElementById('confirmClearData');
+    if (!field || !button) return;
+    let slider = document.getElementById('clearDataSlide');
+    if (!slider) {
+      const box = document.createElement('div'); box.className = 'u462-slider';
+      const label = document.createElement('label'); label.className = 'u462-slider-label'; label.htmlFor = 'clearDataSlide';
+      label.innerHTML = '<span>Trượt sang phải để xác nhận xóa</span><span>Kéo hết cỡ</span>';
+      slider = document.createElement('input');
+      slider.id = 'clearDataSlide'; slider.className = 'u462-range'; slider.type = 'range'; slider.min = '0'; slider.max = '100'; slider.value = '0';
+      slider.setAttribute('aria-label','Trượt sang phải để xác nhận xóa dữ liệu');
+      box.append(label,slider);
+      const actions = button.closest('.confirm-actions');
+      (actions || button).before(box);
+      const update = () => {
+        const value = Number(slider.value) || 0;
+        slider.style.setProperty('--u462-progress',value + '%');
+        slider.setAttribute('aria-valuetext',value >= 100 ? 'Đã trượt hết cỡ' : value + ' phần trăm');
+        button.disabled = field.value !== 'XOA DU LIEU' || value < 100;
+      };
+      slider.addEventListener('input',update);
+      field.addEventListener('input',update);
+      update();
+    }
+  }
+
+  let dock = null;
+  let rocket = null;
+  function prepareFloatingNav() {
+    if (!dock) {
+      dock = document.createElement('div'); dock.className = 'u460-dock'; dock.hidden = true;
+      const items = document.createElement('div'); items.className = 'u460-items'; items.hidden = true;
+      for (const [label,destination] of [['Trang chủ','home'],['Thư viện','library'],['Tiến độ','progress']]) {
+        const item = document.createElement('button'); item.type = 'button'; item.className = 'u460-item'; item.textContent = label;
+        item.addEventListener('click',() => { window.nav?.(destination); items.hidden = true; trigger.setAttribute('aria-expanded','false'); });
+        items.append(item);
+      }
+      const trigger = document.createElement('button'); trigger.type = 'button'; trigger.className = 'u460-trigger'; trigger.textContent = '⋯'; trigger.setAttribute('aria-label','Mở điều hướng nhanh'); trigger.setAttribute('aria-expanded','false');
+      trigger.addEventListener('click',() => { items.hidden = !items.hidden; trigger.setAttribute('aria-expanded',String(!items.hidden)); });
+      dock.append(items,trigger); document.body.append(dock);
+    }
+    if (!rocket) {
+      rocket = document.createElement('button'); rocket.type = 'button'; rocket.className = 'u343-rocket'; rocket.textContent = '↑';
+      rocket.setAttribute('aria-label','Về đầu trang');
+      rocket.addEventListener('click',() => {
+        document.querySelector('.content')?.scrollTo({top:0,behavior:reducedMotion.matches?'auto':'smooth'});
+        window.scrollTo({top:0,behavior:reducedMotion.matches?'auto':'smooth'});
+      });
+      document.body.append(rocket);
+    }
+    const route = location.hash.replace(/^#/,'');
+    const enabled = route === 'library' || route === 'progress';
+    dock.hidden = !enabled;
+    const scroller = document.querySelector('.content');
+    const y = Math.max(window.scrollY || 0,scroller?.scrollTop || 0);
+    rocket.hidden = !enabled || y < 320;
+  }
+  function refresh() {
+    refreshQueued = false;
+    wrapBeginReview(); wrapReviewSpeech(); wrapActiveRecallRender(); wrapStreakIgnition();
+    wrapAsyncAction('saveSet','button[onclick*="saveSet("]');
+    wrapAsyncAction('syncCloudNow','button[onclick*="syncCloudNow"]');
+    wrapAsyncAction('saveSettings','button[onclick*="saveSettings"]');
+    prepareSearch(); prepareAccount(); prepareSteppers(); prepareSwitchesAndButtons();
+    prepareFlipCards(); prepareEntrance(); prepareDangerAndSlider(); prepareFloatingNav(); prepareStreakIgnition();
+  }
+  function scheduleRefresh() {
+    if (refreshQueued) return;
+    refreshQueued = true;
+    requestAnimationFrame(refresh);
+  }
+
+  document.addEventListener('pointermove',event => {
+    if (reducedMotion.matches || !matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    const button = event.target.closest('.upeak-gravity');
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const x = (event.clientX - rect.left - rect.width / 2) / Math.max(1,rect.width / 2);
+    const y = (event.clientY - rect.top - rect.height / 2) / Math.max(1,rect.height / 2);
+    button.style.setProperty('--upeak-x',Math.max(-2,Math.min(2,x * 2)) + 'px');
+    button.style.setProperty('--upeak-y',Math.max(-2,Math.min(2,y * 2)) + 'px');
+  },{passive:true});
+  document.addEventListener('pointerleave',event => {
+    const button = event.target.closest?.('.upeak-gravity');
+    if (button) { button.style.removeProperty('--upeak-x'); button.style.removeProperty('--upeak-y'); }
+  },true);
+  document.addEventListener('pointerdown',event => {
+    const button = event.target.closest('.u458-orb');
+    button?.classList.add('is-recording');
+  });
+  const releaseOrb = event => event.target.closest?.('.u458-orb')?.classList.remove('is-recording');
+  document.addEventListener('pointerup',releaseOrb);
+  document.addEventListener('pointercancel',releaseOrb);
+  document.addEventListener('click',event => {
+    const button = event.target.closest('.upeak-gravity');
+    if (!button) return;
+    button.classList.add('upeak-pressed');
+    window.setTimeout(() => button.classList.remove('upeak-pressed'),160);
+  },true);
+
+  const baseMarkCard = window.markCard;
+  if (typeof baseMarkCard === 'function' && !baseMarkCard.__undoWrapped) {
+    const wrapped = function (known) {
+      if (known !== false) return baseMarkCard.apply(this,arguments);
+      let snapshot;
+      try {
+        snapshot = {
+          state:JSON.parse(JSON.stringify(state)), page, activeSet, cardIndex, flipped,
+          reviewQueue:JSON.parse(JSON.stringify(reviewQueue)), reviewCards:JSON.parse(JSON.stringify(reviewCards)),
+          reviewRetryQueue:JSON.parse(JSON.stringify(reviewRetryQueue)), reviewTest:JSON.parse(JSON.stringify(reviewTest)),
+          reviewTestCards:JSON.parse(JSON.stringify(reviewTestCards)), reviewCorrectKeys:[...reviewCorrectKeys],
+          reviewCorrect, reviewTotal, reviewRoundTotal, reviewRequired
+        };
+      } catch (_) {}
+      const result = baseMarkCard.apply(this,arguments);
+      if (snapshot) window.toastUndo('Đã chuyển thẻ vào danh sách cần ôn lại.',() => {
+        try {
+          state = snapshot.state; page = snapshot.page; activeSet = snapshot.activeSet; cardIndex = snapshot.cardIndex; flipped = snapshot.flipped;
+          reviewQueue = snapshot.reviewQueue; reviewCards = snapshot.reviewCards; reviewRetryQueue = snapshot.reviewRetryQueue;
+          reviewTest = snapshot.reviewTest; reviewTestCards = snapshot.reviewTestCards; reviewCorrectKeys = snapshot.reviewCorrectKeys;
+          reviewCorrect = snapshot.reviewCorrect; reviewTotal = snapshot.reviewTotal; reviewRoundTotal = snapshot.reviewRoundTotal; reviewRequired = snapshot.reviewRequired;
+          save(); render();
+        } catch (error) { window.toast('Không thể hoàn tác thao tác này.'); }
+      });
+      return result;
+    };
+    wrapped.__undoWrapped = true;
+    window.markCard = wrapped;
+  }
+
+  document.addEventListener('click',event => {
+    const removeButton = event.target.closest('.editcard > button.dots');
+    if (!removeButton) return;
+    const card = removeButton.closest('.editcard');
+    const parent = card?.parentNode;
+    if (!card || !parent) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    const copy = card.cloneNode(true);
+    const next = card.nextSibling;
+    card.remove();
+    window.toastUndo('Đã xóa thẻ khỏi bản nháp.',() => {
+      if (!parent.isConnected) { window.toast('Bản chỉnh sửa đã đóng nên không thể hoàn tác.'); return; }
+      parent.insertBefore(copy,next?.parentNode === parent ? next : null);
+    });
+  },true);
+
+  const observer = new MutationObserver(scheduleRefresh);
+  observer.observe(document.body,{subtree:true,childList:true});
+  window.addEventListener('hashchange',scheduleRefresh);
+  window.addEventListener('scroll',scheduleRefresh,{passive:true});
+  document.querySelector('.content')?.addEventListener('scroll',scheduleRefresh,{passive:true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',refresh,{once:true});
   refresh();
 })();
