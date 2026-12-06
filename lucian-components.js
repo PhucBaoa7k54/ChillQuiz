@@ -393,7 +393,6 @@
   }
 
   function paginationWindow(current,total) {
-    if (total <= 7) return Array.from({length:total},(_,index)=>index+1);
     let values;
     if (total <= 7) values=Array.from({length:total},(_,index)=>index+1);
     else if (current <= 4) values=[1,2,3,4,5,'',total];
@@ -454,7 +453,8 @@
         window.setTimeout(()=>{if(current.isConnected)current.remove()},320);
       });
       const activeSlot=values.indexOf(currentPage);
-      pill.style.setProperty('--x',(activeSlot*34)+'px');
+      const slotStep=parseFloat(getComputedStyle(strip).getPropertyValue('--u449-slot-step'))||34;
+      pill.style.setProperty('--x',(activeSlot*slotStep)+'px');
       previous.disabled=currentPage===1;
       next.disabled=currentPage===total;
     }
@@ -473,8 +473,8 @@
     slots.forEach(button=>button.addEventListener('click',()=>{const value=button.getAttribute('data-v');if(value)go(Number(value))}));
     previous.addEventListener('click',()=>go(currentPage-1));
     next.addEventListener('click',()=>go(currentPage+1));
-    paint(false);
     root.after(host);
+    paint(false);
   }
 
   function drawPagedSets() {
@@ -573,11 +573,10 @@
       sidebar.append(toggle);
     }
     let pinned=localStorage.getItem('chill-u040-expanded')==='1';
-    let hovered=false;
     function sync() {
       const desktop=window.matchMedia('(min-width:60.001rem)').matches;
       if(!desktop){main.classList.remove('is-expanded');sidebar.classList.remove('is-open');toggle.setAttribute('aria-expanded','false');return}
-      const open=pinned||hovered;
+      const open=pinned;
       sidebar.classList.toggle('is-open',open);
       main.classList.toggle('is-expanded',open);
       toggle.setAttribute('aria-expanded',String(open));
@@ -595,10 +594,6 @@
       localStorage.setItem('chill-u040-expanded',pinned?'1':'0');
       sync();
     });
-    sidebar.addEventListener('pointerenter',()=>{hovered=true;sync()});
-    sidebar.addEventListener('pointerleave',()=>{hovered=false;sync()});
-    sidebar.addEventListener('focusin',()=>{hovered=true;sync()});
-    sidebar.addEventListener('focusout',event=>{if(!sidebar.contains(event.relatedTarget)){hovered=false;sync()}});
     sidebar.addEventListener('scroll',sync,{passive:true});
     const navObserver=new MutationObserver(sync);
     navObserver.observe(sidebar,{subtree:true,attributes:true,attributeFilter:['class']});
