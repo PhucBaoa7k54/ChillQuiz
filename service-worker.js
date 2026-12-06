@@ -1,4 +1,4 @@
-const CACHE = 'chill-english-shell-v30';
+const CACHE = 'chill-english-shell-v31';
 const SHELL = ['./index.html', './pronunciationService.js', './appEnhancements.js', './lucian-uxui.css', './lucian-uxui.js', './lucian-components.css', './lucian-components.js', './manifest.webmanifest', './icon.svg', './apple-touch-icon.png', './favicon-32x32.png', './favicon-16x16.png', './icon-192.png', './icon-512.png', './og-image.png'];
 
 self.addEventListener('install', event => {
