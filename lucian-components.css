@@ -1,0 +1,167 @@
+/* Lucian UX/UI Prompts #003, #040, #408, #429, #449, #470 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+/* Scoped theme mapping: Chill English's existing light palette and Chillax font. */
+.u003,.u040,.u408,.u429,.u449,.u470,#appSidebar.u040-rail,#view.u040-main,.searchbox.u429,#modalroot .u003-modal,.u470-root{
+  --ux-page:var(--color-paper);
+  --ux-surface:var(--color-card);
+  --ux-surface-2:var(--color-paper-2);
+  --ux-surface-3:var(--color-paper-3);
+  --ux-ink:var(--color-ink);
+  --ux-ink-2:var(--color-ink-2);
+  --ux-ink-3:var(--color-muted);
+  --ux-line:color-mix(in oklab,var(--color-ink) 9%,transparent);
+  --ux-line-2:color-mix(in oklab,var(--color-ink) 17%,transparent);
+  --ux-accent:var(--color-brand);
+  --ux-accent-soft:var(--color-brand-soft);
+  --ux-mint:var(--color-success);
+  --ux-warn:var(--color-accent-deep);
+  --ux-danger:var(--color-error);
+  --ux-shadow:color-mix(in oklab,var(--color-ink) 18%,transparent);
+  --ux-shadow-strong:color-mix(in oklab,var(--color-ink) 30%,transparent);
+  --ux-ease:var(--ease-out);
+  --ux-spring:var(--ease-spring);
+  color:var(--ux-ink);
+  font-family:var(--font-body);
+  -webkit-tap-highlight-color:transparent;
+}
+.u003 *, .u003 *::before, .u003 *::after,
+.u040 *, .u040 *::before, .u040 *::after,
+.u408 *, .u408 *::before, .u408 *::after,
+.u429 *, .u429 *::before, .u429 *::after,
+.u449 *, .u449 *::before, .u449 *::after,
+.u470 *, .u470 *::before, .u470 *::after{box-sizing:border-box}
+
+/* #003 Hold-to-delete preview in the existing set-delete dialog. */
+.u003-modal .u003-file{display:flex;align-items:center;gap:14px;margin:14px 0;padding:14px 16px;border:1px solid var(--color-rule);border-radius:18px;background:var(--color-paper-2);box-shadow:0 14px 28px -22px var(--ux-shadow-strong);transform-origin:50% 100%;transition:transform .7s var(--ux-spring),opacity .5s var(--ux-ease),filter .5s var(--ux-ease)}
+.u003-modal .u003-file.is-gone{transform:translateY(18px) scale(.55) rotate(-6deg);opacity:0;filter:blur(6px)}
+.u003-modal .u003-ic{position:relative;display:grid;place-items:center;flex:none;width:40px;height:46px;border-radius:9px;background:linear-gradient(160deg,var(--color-brand-edge),var(--color-brand));color:#fff;font-size:17px;box-shadow:inset 0 0 0 1px color-mix(in oklab,#fff 25%,transparent)}
+.u003-modal .u003-ic::after{content:"▤";font-size:20px}
+.u003-modal .u003-file b{display:block;font-size:15px;font-weight:650;letter-spacing:-.02em}
+.u003-modal .u003-file small{display:block;margin-top:3px;color:var(--color-muted);font-size:12px}
+#modalroot #confirmDeleteSet.u003-btn{position:relative;isolation:isolate;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#modalroot #confirmDeleteSet.u003-btn::before{z-index:-1;border-radius:inherit;background:var(--color-error);opacity:.28}
+#modalroot #confirmDeleteSet.u003-btn.is-holding{animation:u003-app-shake .12s linear infinite;animation-play-state:var(--u003-shake,running)}
+@keyframes u003-app-shake{0%,100%{translate:0 0}25%{translate:-.6px .3px}75%{translate:.6px -.3px}}
+#modalroot #confirmDeleteSet.u003-btn[data-hold-ready=true]{box-shadow:0 0 0 4px var(--color-error-soft)}
+body.animations-off #modalroot #confirmDeleteSet.u003-btn.is-holding{animation-play-state:paused}
+
+/* #429 Search autocomplete attaches to the existing global library search. */
+.searchbox.u429{position:relative}
+.searchbox.u429-f{display:flex;align-items:center;gap:10px;height:48px;padding:0 9px 0 15px;border:1px solid var(--color-rule);border-radius:var(--radius-pill);background:var(--color-paper-2);box-shadow:0 5px 16px -14px var(--ux-shadow-strong);transition:box-shadow .2s var(--ux-ease),border-color .2s var(--ux-ease)}
+.searchbox.u429-f:focus-within,.searchbox.u429.is-open .u429-f{border-color:var(--color-brand);box-shadow:0 0 0 4px var(--color-brand-soft),0 10px 24px -14px var(--ux-shadow-strong)}
+.searchbox.u429-f>.u429-search-icon{flex:none;width:18px;height:18px;fill:none;stroke:var(--color-muted);stroke-width:2;stroke-linecap:round}
+.searchbox.u429 #globalSearch.u429-in{flex:1;min-width:0;width:auto;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;outline:none;font-size:15px;font-weight:500;color:var(--color-ink)}
+.searchbox.u429 #globalSearch.u429-in::placeholder{color:var(--color-muted);opacity:1}
+.searchbox.u429 #globalSearch.u429-in:focus-visible{outline:none}
+.searchbox.u429 .u471-command{flex:none;position:static}
+.u429-dd{position:absolute;z-index:var(--z-dropdown);top:calc(100% + 8px);left:0;right:0;padding:6px;border:1px solid var(--color-rule);border-radius:16px;background:var(--color-card);box-shadow:0 22px 44px -18px var(--ux-shadow-strong);transform-origin:50% 0;opacity:0;transform:translateY(-8px) scale(.96);visibility:hidden;transition:opacity .16s var(--ux-ease),transform .2s var(--ux-ease),visibility 0s linear .2s}
+.u429.is-open .u429-dd{opacity:1;transform:none;visibility:visible;transition:opacity .18s var(--ux-ease),transform .5s cubic-bezier(.3,1.4,.5,1),visibility 0s}
+.u429-lb{position:relative;display:grid;gap:1px}
+.u429-pill{position:absolute;z-index:0;top:6px;left:6px;right:6px;height:40px;border-radius:10px;background:color-mix(in oklab,var(--color-ink) 7%,transparent);transform:translateY(var(--py,0px));opacity:var(--po,0);transition:transform .45s cubic-bezier(.3,1.5,.5,1),opacity .15s}
+.u429-o{position:relative;z-index:1;display:flex;align-items:center;gap:11px;height:40px;padding:0 10px;border-radius:10px;color:var(--color-muted);cursor:pointer}
+.u429.is-open .u429-o{animation:u429-row .45s cubic-bezier(.3,1.4,.5,1) both;animation-delay:calc(var(--i,0) * 35ms)}
+@keyframes u429-row{from{opacity:0;transform:translateY(-6px)}}
+.u429-o[aria-selected=true]{color:var(--color-ink)}
+.u429-ic{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:8px;background:var(--color-paper-2);color:var(--color-ink-2);font-size:11px;font-weight:700}
+.u429-ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.u429-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:500}
+.u429-t mark{background:none;color:var(--color-ink);font-weight:700}
+.u429-m{flex:none;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-muted);font-size:11.5px}
+.u429-en{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--color-rule);font-size:11px;color:var(--color-muted);opacity:0;transform:scale(.6);transition:opacity .15s,transform .35s cubic-bezier(.34,1.7,.5,1)}
+.u429-o[aria-selected=true] .u429-en{opacity:1;transform:none}
+.u429-no{padding:12px 10px;color:var(--color-muted);font-size:13px}
+.u429-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* #449 Library pagination: fixed seven page slots and springing active pill. */
+.u449{display:flex;justify-content:center;align-items:center;min-height:48px;margin:var(--space-lg) auto 0}
+.u449-nav{display:flex;align-items:center;gap:6px;padding:6px;border:1px solid var(--color-rule);border-radius:16px;background:var(--color-card);box-shadow:0 10px 26px -18px var(--ux-shadow-strong)}
+.u449-ar{display:grid;place-items:center;flex:none;width:32px;height:36px;border:0;border-radius:10px;background:none;color:var(--color-ink-2);transition:background .2s,color .2s,opacity .25s,transform .35s var(--ux-spring)}
+.u449-ar:hover:not(:disabled){background:var(--color-paper-2);color:var(--color-ink)}
+.u449-ar:active:not(:disabled){transform:scale(.9)}
+.u449-ar:disabled{opacity:.3;cursor:default}
+.u449-ar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u449 button:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
+.u449-sl{position:relative;display:grid;grid-template-columns:repeat(7,32px);gap:2px}
+.u449-pill{position:absolute;top:0;left:0;width:32px;height:36px;border-radius:10px;background:var(--color-ink);transform:translateX(var(--x,0px));transition:transform .55s var(--ux-spring)}
+.u449-pill.is-sq{animation:u449-sq .55s var(--ux-ease)}
+@keyframes u449-sq{35%{scale:1.22 .9}}
+.u449-n{position:relative;width:32px;height:36px;padding:0;border:0;border-radius:10px;background:none;color:var(--color-ink-2);font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;overflow:hidden;transition:color .3s,background .2s}
+.u449-n:hover:not(.is-dots):not([aria-current]){background:var(--color-paper-2);color:var(--color-ink)}
+.u449-n[aria-current]{color:var(--color-card)}
+.u449-n.is-dots{cursor:default;color:var(--color-muted)}
+.u449-n:disabled{visibility:hidden}
+.u449-n span{position:absolute;inset:0;display:grid;place-items:center}
+.u449-n span.is-in{animation:u449-in .4s var(--ux-spring)}
+.u449-n span.is-out{animation:u449-out .3s var(--ux-ease) forwards}
+.u449-n.is-back span.is-in{animation-name:u449-in-b}
+.u449-n.is-back span.is-out{animation-name:u449-out-b}
+@keyframes u449-in{from{transform:translateY(22px);opacity:0}}
+@keyframes u449-out{to{transform:translateY(-22px);opacity:0}}
+@keyframes u449-in-b{from{transform:translateY(-22px);opacity:0}}
+@keyframes u449-out-b{to{transform:translateY(22px);opacity:0}}
+.u449-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* #470 Undo deletion pill and library row transition. */
+#sets .setcard.u470-removing{pointer-events:none;transform:translateX(-46px) scale(.96);opacity:0;filter:blur(3px);transition:transform .32s var(--ux-ease),opacity .22s var(--ux-ease),filter .22s var(--ux-ease)}
+.u470-root{position:fixed;z-index:var(--z-toast);right:var(--space-md);bottom:calc(var(--space-md) + env(safe-area-inset-bottom));pointer-events:none}
+.u470-undo{position:relative;display:flex;align-items:center;gap:9px;height:48px;padding:0 18px 0 10px;border:0;border-radius:999px;background:var(--color-ink);color:var(--color-paper);font-family:var(--font-body);font-size:13.5px;font-weight:650;white-space:nowrap;box-shadow:0 14px 30px -12px var(--ux-shadow-strong),0 2px 6px -2px var(--ux-shadow);transform:translateY(22px) scale(.86);opacity:0;visibility:hidden;pointer-events:auto;transition:transform .45s var(--ux-ease),opacity .25s var(--ux-ease),visibility 0s .45s}
+.u470-undo.is-on{transform:translateY(0) scale(var(--u470-k,1));opacity:1;visibility:visible;transition:transform .55s cubic-bezier(.34,1.56,.64,1),opacity .2s var(--ux-ease),visibility 0s}
+.u470-undo.is-on:hover{--u470-k:1.04}
+.u470-undo.is-on:active{--u470-k:.94;transition-duration:.12s}
+.u470-undo:focus-visible{outline:2px solid var(--color-brand);outline-offset:3px}
+.u470-rg{position:relative;display:grid;place-items:center;flex:none;width:24px;height:24px}
+.u470-rg svg{position:absolute;inset:0;width:24px;height:24px;transform:rotate(-90deg)}
+.u470-rg circle{fill:none;stroke-width:2.4}
+.u470-rg .bg{stroke:currentColor;opacity:.2}
+.u470-rg .fg{stroke:currentColor;stroke-linecap:round}
+.u470-rg b{font-size:10.5px;font-weight:750;font-variant-numeric:tabular-nums}
+.u470-ar{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-spring)}
+.u470-undo:hover .u470-ar{transform:rotate(-40deg)}
+.u470-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.u470 .u470-undo:focus-visible{outline:2px solid var(--color-brand);outline-offset:3px}
+
+/* #408 Account dropdown keeps the app's real settings and Supabase sign-out actions. */
+.account-dropdown.u408-menu button{transform-origin:top right}
+.account-dropdown.u408-menu:not([hidden]) button{animation:u408-item .36s var(--ux-spring) both;animation-delay:calc(65ms + var(--u408-index,0) * 34ms)}
+@keyframes u408-item{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.account-dropdown.u408-menu button.u408-help{color:var(--color-ink-2)}
+.account-dropdown.u408-menu button.u408-logout{color:var(--color-error)}
+.account-dropdown.u408-menu button.u408-logout:hover{background:var(--color-error-soft)}
+.account-dropdown.u408-menu button:focus-visible{outline:2px solid var(--color-brand);outline-offset:1px}
+
+/* #040 Expanding navigation rail. Mobile overlay navigation stays full width. */
+@media(min-width:60.001rem){
+  #appSidebar.u040-rail{position:fixed;width:72px;padding:16px 10px;gap:4px;overflow-x:hidden;transition:width .55s var(--ux-spring)}
+  #appSidebar.u040-rail.is-open{width:var(--sidebar-width)}
+  #appSidebar.u040-rail .nav-indicator{display:none}
+  #appSidebar.u040-rail .brand{position:relative;z-index:1;justify-content:center;gap:0;overflow:hidden;white-space:nowrap}
+  #appSidebar.u040-rail .brand>span:not(.brandmark){display:none}
+  #appSidebar.u040-rail .navlabel{position:relative;z-index:1;height:1px;margin:2px 0;overflow:hidden;opacity:0;white-space:nowrap}
+  #appSidebar.u040-rail .nav{position:relative;z-index:1;justify-content:center;gap:0;min-height:42px;padding:0;color:var(--color-ink-2);white-space:nowrap;transition:color .3s var(--ux-ease),background-color .2s}
+  #appSidebar.u040-rail .nav.active{background:transparent;box-shadow:none;color:var(--color-brand);font-weight:650}
+  #appSidebar.u040-rail .nav .ico{position:relative;z-index:1;flex:0 0 20px;width:20px;height:20px}
+  #appSidebar.u040-rail .u040-label{position:relative;z-index:1;display:block;min-width:0;max-width:0;overflow:hidden;opacity:0;transform:translateX(-6px);transition:max-width .35s var(--ux-ease),opacity .35s var(--ux-ease),transform .5s var(--ux-spring)}
+  #appSidebar.u040-rail.is-open .nav{justify-content:flex-start;gap:12px;padding:0 11px}
+  #appSidebar.u040-rail.is-open .u040-label{max-width:180px;opacity:1;transform:none;transition-delay:60ms}
+  #appSidebar.u040-rail .u040-pill{position:absolute;z-index:0;left:10px;right:10px;height:42px;border-radius:12px;background:var(--color-brand-soft);transform:translateY(var(--u040-y,0px));transition:transform .55s var(--ux-spring)}
+  #appSidebar.u040-rail .u040-toggle{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:11px;width:100%;height:42px;margin-top:auto;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--color-muted);cursor:pointer;white-space:nowrap}
+  #appSidebar.u040-rail.is-open .u040-toggle{justify-content:flex-start}
+  #appSidebar.u040-rail .u040-toggle:hover{background:var(--color-paper-3);color:var(--color-ink)}
+  #appSidebar.u040-rail .u040-toggle svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-spring)}
+  #appSidebar.u040-rail.is-open .u040-toggle svg{transform:rotate(180deg)}
+  #appSidebar.u040-rail .u040-toggle span{max-width:0;overflow:hidden;opacity:0;transition:max-width .35s var(--ux-ease),opacity .35s var(--ux-ease)}
+  #appSidebar.u040-rail.is-open .u040-toggle span{max-width:140px;opacity:1}
+  #view.u040-main{margin-left:72px;transition:margin-left .55s var(--ux-spring)}
+  #view.u040-main.is-expanded{margin-left:var(--sidebar-width)}
+}
+@media(max-width:60rem){#appSidebar.u040-rail .u040-toggle{display:none}}
+@media(max-width:42rem){.u429-m{max-width:42%;font-size:10.5px}.u470-root{right:var(--space-xs);bottom:calc(var(--space-xs) + env(safe-area-inset-bottom))}.u470-undo{max-width:calc(100vw - 24px)}}
+@media(prefers-reduced-motion:reduce){
+  .u003-modal .u003-file,#modalroot #confirmDeleteSet.u003-btn,.u429-dd,.u429-o,.u429-pill,.u449-pill,.u449-n span,.u470-undo,#appSidebar.u040-rail,#appSidebar.u040-rail .u040-pill,#view.u040-main,.account-dropdown.u408-menu button{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+body.animations-off .u003-modal .u003-file,
+body.animations-off #modalroot #confirmDeleteSet.u003-btn,
+body.animations-off .u429-dd,body.animations-off .u429-o,body.animations-off .u429-pill,
+body.animations-off .u449-pill,body.animations-off .u449-n span,
+body.animations-off .u470-undo,body.animations-off #appSidebar.u040-rail,
+body.animations-off #appSidebar.u040-rail .u040-pill,body.animations-off #view.u040-main,
+body.animations-off .account-dropdown.u408-menu button{animation-duration:.001ms!important;transition-duration:.001ms!important}
