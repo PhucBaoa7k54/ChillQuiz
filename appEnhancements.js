@@ -2115,6 +2115,114 @@
     };
   }
 
+
+  const folderShareOperations = new Set();
+  function refreshFolderShareControls() {
+    document.querySelectorAll('.setcard[data-folder]').forEach(card => {
+      const folderName = card.getAttribute('data-folder') || '';
+      const folderSets = (state.sets || []).filter(set => !set._shared && String(set.folder || '') === folderName);
+      const sharedCount = folderSets.filter(set => typeof publishedDeckIds !== 'undefined' && publishedDeckIds.has(set.id)).length;
+      const body = card.children[0] || card;
+      let button = body.querySelector('.folder-share-button');
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn secondary small folder-share-button';
+        button.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          window.shareFolder(folderName);
+        });
+        body.appendChild(button);
+      }
+      button.disabled = folderSets.length === 0 || folderShareOperations.has(folderName);
+      button.textContent = folderSets.length === 0
+        ? 'Chưa có bộ thẻ'
+        : sharedCount === folderSets.length
+          ? 'Ngừng chia sẻ thư mục'
+          : sharedCount
+            ? 'Chia sẻ tiếp thư mục (' + sharedCount + '/' + folderSets.length + ')'
+            : 'Chia sẻ thư mục';
+      button.setAttribute('aria-label', button.textContent + ': ' + folderName);
+      button.title = folderSets.length
+        ? 'Chia sẻ tất cả ' + folderSets.length + ' bộ thẻ trong thư mục này với tài khoản khác'
+        : 'Thư mục chưa có bộ thẻ để chia sẻ';
+    });
+  }
+
+  window.shareFolder = async function (folderName) {
+    const name = String(folderName || '');
+    const folderSets = (state.sets || []).filter(set => !set._shared && String(set.folder || '') === name);
+    if (!folderSets.length) {
+      toast('Thư mục này chưa có bộ thẻ.');
+      return;
+    }
+    if (!syncUser || !syncReady || !syncClient) {
+      toast('Đăng nhập để chia sẻ thư mục thẻ.');
+      if (typeof window.openAuthModal === 'function') window.openAuthModal('signin');
+      return;
+    }
+    if (folderShareOperations.has(name)) return;
+    folderShareOperations.add(name);
+    refreshFolderShareControls();
+    const sharedCount = folderSets.filter(set => typeof publishedDeckIds !== 'undefined' && publishedDeckIds.has(set.id)).length;
+    const shouldShare = sharedCount < folderSets.length;
+    let changed = 0;
+    let failed = null;
+    try {
+      for (const set of folderSets) {
+        const isShared = publishedDeckIds.has(set.id);
+        if (shouldShare && isShared) continue;
+        if (shouldShare) {
+          const saved = await upsertSharedDeck(set, true);
+          if (!saved) {
+            failed = new Error('Không thể chia sẻ bộ thẻ “' + set.title + '”.');
+            break;
+          }
+          publishedDeckIds.add(set.id);
+        } else {
+          const result = await syncClient.from('shared_decks')
+            .delete()
+            .eq('owner_id', syncUser.id)
+            .eq('deck_id', set.id);
+          if (result.error) {
+            failed = result.error;
+            syncStatus('Không ngừng chia sẻ được: ' + result.error.message);
+            break;
+          }
+          publishedDeckIds.delete(set.id);
+        }
+        changed++;
+      }
+      await refreshSharedDecks();
+      render();
+      if (failed) {
+        toast(changed
+          ? 'Đã cập nhật ' + changed + ' bộ thẻ; một số bộ chưa được cập nhật.'
+          : 'Không thể cập nhật việc chia sẻ thư mục. Hãy thử lại.');
+        return;
+      }
+      toast(shouldShare
+        ? 'Đã chia sẻ toàn bộ thư mục “' + name + '” (' + folderSets.length + ' bộ thẻ).'
+        : 'Đã ngừng chia sẻ thư mục “' + name + '”.');
+    } catch (error) {
+      syncStatus('Không cập nhật được chia sẻ thư mục: ' + (error && error.message || 'lỗi không xác định'));
+      toast('Không cập nhật được chia sẻ thư mục. Hãy thử lại.');
+    } finally {
+      folderShareOperations.delete(name);
+      refreshFolderShareControls();
+    }
+  };
+
+  const previousFolderShareRender = window.render;
+  if (typeof previousFolderShareRender === 'function') {
+    window.render = function (...args) {
+      const result = previousFolderShareRender.apply(this, args);
+      refreshFolderShareControls();
+      return result;
+    };
+  }
+
   migrateStreakMetadata();
 
   if (location.hash === '#view') window.nav('library');
