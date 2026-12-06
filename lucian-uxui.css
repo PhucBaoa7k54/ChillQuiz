@@ -1026,3 +1026,16 @@ body.animations-off .upeak-gravity { translate:none!important; }
 .btn.u009-btn .u009-face,.btn.u009-btn .u009-word::after { line-height:inherit; }
 .btn.u009-btn:hover:not(:disabled) .u009-face { transform:translateY(-100%); }
 .setcard .btn.u009-btn .u009-face,.setcard .btn.u009-btn .u009-word::after { transform:none!important; transition:none!important; }
+
+
+/* Clear, full-width sharing action inside each folder card. */
+.folder-share-button {
+  width: 100%;
+  margin-top: var(--space-xs);
+  white-space: normal;
+  line-height: 1.35;
+}
+.folder-share-button:disabled {
+  opacity: .62;
+  cursor: not-allowed;
+}
