@@ -223,7 +223,7 @@
       const hint = document.createElement('span');
       hint.id = hintId;
       hint.className = 'u003-hint';
-      hint.textContent = 'Giữ nút trong 1,1 giây để xác nhận thao tác xóa.';
+      hint.textContent = 'Giữ nút trong 1,2 giây để xác nhận thao tác xóa.';
       document.body.append(hint);
     }
     document.querySelectorAll(holdTargets).forEach(button => {
@@ -300,7 +300,7 @@
   }, true);
 
   const holdState = new WeakMap();
-  const holdDuration = 1100;
+  const holdDuration = 1200;
   function clearHold(button, keepArmed = false) {
     const state = holdState.get(button);
     if (state?.frame) cancelAnimationFrame(state.frame);
