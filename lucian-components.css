@@ -80,10 +80,10 @@ body.animations-off #modalroot #confirmDeleteSet.u003-btn.is-holding{animation-p
 .u449-ar:disabled{opacity:.3;cursor:default}
 .u449-ar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .u449 button:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}
-.u449-sl{position:relative;display:grid;grid-template-columns:repeat(7,32px);gap:2px}
+.u449-sl{--u449-slot-step:34px;position:relative;display:grid;grid-template-columns:repeat(7,32px);gap:2px}
 .u449-pill{position:absolute;top:0;left:0;width:32px;height:36px;border-radius:10px;background:var(--color-ink);transform:translateX(var(--x,0px));transition:transform .55s var(--ux-spring)}
 .u449-pill.is-sq{animation:u449-sq .55s var(--ux-ease)}
-@keyframes u449-sq{35%{scale:1.22 .9}}
+@keyframes u449-sq{35%{scale:1 .9}}
 .u449-n{position:relative;width:32px;height:36px;padding:0;border:0;border-radius:10px;background:none;color:var(--color-ink-2);font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;overflow:hidden;transition:color .3s,background .2s}
 .u449-n:hover:not(.is-dots):not([aria-current]){background:var(--color-paper-2);color:var(--color-ink)}
 .u449-n[aria-current]{color:var(--color-card)}
@@ -136,13 +136,13 @@ body.animations-off #modalroot #confirmDeleteSet.u003-btn.is-holding{animation-p
   #appSidebar.u040-rail .brand{position:relative;z-index:1;justify-content:center;gap:0;overflow:hidden;white-space:nowrap}
   #appSidebar.u040-rail .brand>span:not(.brandmark){display:none}
   #appSidebar.u040-rail .navlabel{position:relative;z-index:1;height:1px;margin:2px 0;overflow:hidden;opacity:0;white-space:nowrap}
-  #appSidebar.u040-rail .nav{position:relative;z-index:1;justify-content:center;gap:0;min-height:42px;padding:0;color:var(--color-ink-2);white-space:nowrap;transition:color .3s var(--ux-ease),background-color .2s}
+  #appSidebar.u040-rail .nav{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:0;min-height:42px;padding:0;color:var(--color-ink-2);white-space:nowrap;transition:color .3s var(--ux-ease),background-color .2s}
   #appSidebar.u040-rail .nav.active{background:transparent;box-shadow:none;color:var(--color-brand);font-weight:650}
   #appSidebar.u040-rail .nav .ico{position:relative;z-index:1;flex:0 0 20px;width:20px;height:20px}
-  #appSidebar.u040-rail .u040-label{position:relative;z-index:1;display:block;min-width:0;max-width:0;overflow:hidden;opacity:0;transform:translateX(-6px);transition:max-width .35s var(--ux-ease),opacity .35s var(--ux-ease),transform .5s var(--ux-spring)}
+  #appSidebar.u040-rail .u040-label{position:relative;z-index:1;display:block;min-width:0;max-width:0;overflow:hidden;opacity:0;line-height:1.2;white-space:nowrap;transform:translateX(-6px);transition:max-width .35s var(--ux-ease),opacity .35s var(--ux-ease),transform .5s var(--ux-spring)}
   #appSidebar.u040-rail.is-open .nav{justify-content:flex-start;gap:12px;padding:0 11px}
   #appSidebar.u040-rail.is-open .u040-label{max-width:180px;opacity:1;transform:none;transition-delay:60ms}
-  #appSidebar.u040-rail .u040-pill{position:absolute;z-index:0;left:10px;right:10px;height:42px;border-radius:12px;background:var(--color-brand-soft);transform:translateY(var(--u040-y,0px));transition:transform .55s var(--ux-spring)}
+  #appSidebar.u040-rail .u040-pill{position:absolute;z-index:0;top:0;left:10px;right:10px;height:42px;border-radius:12px;background:var(--color-brand-soft);transform:translateY(var(--u040-y,0px));transition:transform .55s var(--ux-spring)}
   #appSidebar.u040-rail .u040-toggle{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:11px;width:100%;height:42px;margin-top:auto;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--color-muted);cursor:pointer;white-space:nowrap}
   #appSidebar.u040-rail.is-open .u040-toggle{justify-content:flex-start}
   #appSidebar.u040-rail .u040-toggle:hover{background:var(--color-paper-3);color:var(--color-ink)}
@@ -154,7 +154,17 @@ body.animations-off #modalroot #confirmDeleteSet.u003-btn.is-holding{animation-p
   #view.u040-main.is-expanded{margin-left:var(--sidebar-width)}
 }
 @media(max-width:60rem){#appSidebar.u040-rail .u040-toggle{display:none}}
-@media(max-width:42rem){.u429-m{max-width:42%;font-size:10.5px}.u470-root{right:var(--space-xs);bottom:calc(var(--space-xs) + env(safe-area-inset-bottom))}.u470-undo{max-width:calc(100vw - 24px)}}
+@media(max-width:42rem){
+  .u429-m{max-width:42%;font-size:10.5px}
+  .u470-root{right:var(--space-xs);bottom:calc(var(--space-xs) + env(safe-area-inset-bottom))}
+  .u470-undo{max-width:calc(100vw - 24px)}
+  .u449{width:100%;max-width:100%;overflow-x:auto}
+  .u449-nav{gap:2px;padding:4px;max-width:100%}
+  .u449-ar{width:28px;height:36px}
+  .u449-sl{--u449-slot-step:30px;grid-template-columns:repeat(7,28px);gap:2px}
+  .u449-pill{top:1px;width:28px;height:34px}
+  .u449-n{width:28px;height:36px}
+}
 @media(prefers-reduced-motion:reduce){
   .u003-modal .u003-file,#modalroot #confirmDeleteSet.u003-btn,.u429-dd,.u429-o,.u429-pill,.u449-pill,.u449-n span,.u470-undo,#appSidebar.u040-rail,#appSidebar.u040-rail .u040-pill,#view.u040-main,.account-dropdown.u408-menu button{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
