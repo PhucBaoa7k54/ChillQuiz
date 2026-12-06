@@ -889,3 +889,83 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',refresh,{once:true});
   refresh();
 })();
+
+
+/* UI Peak filled switch: save the animation preference and support thumb dragging. */
+(() => {
+  'use strict';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function preferenceEnabled() {
+    try { return typeof state === 'undefined' || state.settings?.animationsEnabled !== false; }
+    catch (_) { return true; }
+  }
+
+  function applyAnimationPreference() {
+    document.body.classList.toggle('animations-off',!preferenceEnabled() || reducedMotion.matches);
+  }
+
+  window.setAnimationsEnabled = function (enabled) {
+    const next = !!enabled;
+    try {
+      state.settings = state.settings || {};
+      state.settings.animationsEnabled = next;
+      save();
+    } catch (_) {}
+    const input = document.querySelector('.ui-switch__input[name="animations"]');
+    if (input) input.checked = next;
+    applyAnimationPreference();
+    window.toast?.(next ? 'Hoạt ảnh đã bật.' : 'Hoạt ảnh đã tắt.');
+  };
+
+  function prepareAnimationSwitch() {
+    applyAnimationPreference();
+    const label = document.querySelector('.settings-animation-panel .ui-switch');
+    const input = label?.querySelector('.ui-switch__input');
+    const track = label?.querySelector('.ui-switch__track');
+    const thumb = label?.querySelector('.ui-switch__thumb');
+    if (!label || !input || !track || !thumb || label.dataset.dragReady === 'true') return;
+    label.dataset.dragReady = 'true';
+
+    track.addEventListener('pointerdown',event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      const rect = track.getBoundingClientRect();
+      const max = Math.max(0,track.clientWidth - thumb.offsetWidth - 4);
+      const setThumb = clientX => {
+        const value = Math.max(0,Math.min(max,clientX - rect.left - thumb.offsetWidth / 2));
+        label.style.setProperty('--ui-switch-thumb-x',value + 'px');
+      };
+      const finish = clientX => {
+        if (typeof clientX === 'number') {
+          setThumb(clientX);
+          input.checked = (clientX - rect.left) >= rect.width / 2;
+          input.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        label.classList.remove('is-dragging');
+        label.style.removeProperty('--ui-switch-thumb-x');
+        track.removeEventListener('pointermove',move);
+        track.removeEventListener('pointerup',up);
+        track.removeEventListener('pointercancel',cancel);
+      };
+      const move = moveEvent => {
+        label.classList.add('is-dragging');
+        setThumb(moveEvent.clientX);
+      };
+      const up = upEvent => finish(upEvent.clientX);
+      const cancel = () => finish();
+      label.classList.add('is-dragging');
+      setThumb(event.clientX);
+      try { track.setPointerCapture(event.pointerId); } catch (_) {}
+      track.addEventListener('pointermove',move);
+      track.addEventListener('pointerup',up);
+      track.addEventListener('pointercancel',cancel);
+    });
+  }
+
+  reducedMotion.addEventListener?.('change',applyAnimationPreference);
+  const observer = new MutationObserver(prepareAnimationSwitch);
+  observer.observe(document.body,{subtree:true,childList:true});
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',prepareAnimationSwitch,{once:true});
+  prepareAnimationSwitch();
+})();
